@@ -114,8 +114,8 @@ wasapi = "0.27.0"
 # only Linux capture dependency — no libpulse-dev / pkg-config at build time.
 [target."cfg(target_os = \"linux\")".dependencies]
 libloading = "0.9"
-ksni = "=0.3.7"
-ashpd = { version = "=0.14.0", default-features = false, features = ["tokio", "global_shortcuts"] }
+ksni = "=0.3.8"
+ashpd = { version = "=0.14.3", default-features = false, features = ["tokio", "global_shortcuts"] }
 
 [target."cfg(target_os = \"macos\")".dependencies]
 libc = "0.2"
