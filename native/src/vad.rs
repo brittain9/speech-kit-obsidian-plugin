@@ -33,6 +33,10 @@ pub struct SileroVadDetector {
 
 impl SileroVadDetector {
     pub fn new() -> Result<Self, SileroVadLoadError> {
+        crate::transcription::ensure_runtime_cpu_supported(
+            crate::engine::capabilities::RuntimeId::OnnxRuntime,
+        )
+        .map_err(|error| SileroVadLoadError(error.message.to_string()))?;
         let session = Session::builder()
             .map_err(|e| SileroVadLoadError(format!("failed to create ONNX session builder: {e}")))?
             .commit_from_memory(MODEL_BYTES)

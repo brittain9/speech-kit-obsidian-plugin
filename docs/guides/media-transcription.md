@@ -11,6 +11,8 @@ Speech Kit has two commands for adding a transcript to the active Obsidian note.
 
 The decoder reads the audio track from common containers such as MP3, WAV, M4A, FLAC, Ogg, MP4, MOV, MKV, and WebM. Support depends on the codec inside the file. A missing audio track, unsupported codec, or damaged file produces an error without inserting an incomplete result. Decoded audio is streamed to the local speech engine rather than loaded in full into Obsidian memory. Long recordings can take a while; the dialog shows progress and allows cancellation. If a partial transcript is recoverable, the dialog offers explicit copy and insert actions marked as incomplete.
 
+In **Transcript options**, choose **Auto detect** or a language supported by the installed model. Cohere Transcribe 2 and Nano cover Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese. They run offline after installation and use Speech Kit’s utterance timestamps. Choose Whisper when you need word-level timing.
+
 ## YouTube captions
 
 1. Run **Speech Kit: Transcribe YouTube video** and paste a link to a single video.

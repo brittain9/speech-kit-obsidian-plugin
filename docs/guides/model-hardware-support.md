@@ -10,9 +10,9 @@ families actually appear in Manage models. Source additions may precede a releas
 | Platform | Packaged architecture  | Available sidecar paths                   |
 | -------- | ---------------------- | ----------------------------------------- |
 | macOS    | Apple silicon (ARM64)  | CPU and Metal in the same package         |
-| Windows  | x86-64                 | CPU package; optional NVIDIA CUDA package |
+| Windows  | x86-64 (AVX2 required) | CPU package; optional NVIDIA CUDA package |
 | Windows  | ARM64                  | CPU package                               |
-| Linux    | x86-64, glibc          | CPU package; optional NVIDIA CUDA package |
+| Linux    | x86-64 (AVX2 required) | CPU package; optional NVIDIA CUDA package |
 | Linux    | ARM64, glibc, ARMv8.2+ | CPU package                               |
 
 Windows ARM64 builds also target ARMv8.2+. There is no packaged Intel Mac,
@@ -44,10 +44,11 @@ shows each model's size, language coverage, license and installed availability.
   catalog; Nemotron has English and multilingual choices. NVIDIA branding does
   not require an NVIDIA GPU. [Family registration](../../native/src/engine/registry.rs),
   [model catalog](../../native/catalog.json).
-- **Cohere Transcribe, Pocket TTS and Supertonic 3:** CPU ONNX Runtime for English
-  batch transcription and model-dependent local voices. Installing the CUDA
-  variant does not change these families to GPU execution.
-  [CPU session builder](../../native/src/runtimes/onnx.rs).
+- **Cohere Transcribe 2, Cohere Transcribe, Pocket TTS and Supertonic 3:** CPU ONNX
+  Runtime for offline batch transcription (Cohere Transcribe 2 in 14 languages
+  plus Auto; first-generation Cohere Transcribe in English) and model-dependent
+  local voices. Installing the CUDA variant does not change these families to
+  GPU execution. [CPU session builder](../../native/src/runtimes/onnx.rs).
 - **Firefox Translations:** local CPU inference in its isolated Bergamot
   WebAssembly worker, with language-direction packs selected separately.
   [Runtime](../../native/src/runtimes/bergamot_wasm.rs),

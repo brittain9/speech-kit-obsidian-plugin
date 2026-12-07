@@ -27,6 +27,7 @@ required-features = ["engine-hy-mt"]
 anyhow = "1.0"
 futures-util = "0.3"
 directories = "6.0"
+flate2 = "1.1"
 ndarray = "0.17"
 half = { version = "2", optional = true, features = ["num-traits"] }
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "ndarray", "preload-dylibs", "tls-rustls"] }

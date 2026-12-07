@@ -15,6 +15,7 @@ import type {
   SystemInfoEvent,
 } from '../sidecar/protocol';
 import type { SidecarConnection } from '../sidecar/sidecar-connection';
+import { localizeSidecarEvent } from '../sidecar/sidecar-event-localization';
 import {
   SidecarLifecycleConflictError,
   type SidecarLifecycleGate,
@@ -1792,6 +1793,10 @@ export class ModelInstallManager {
   }
 
   private handleSidecarEvent(event: SidecarEvent): void {
+    if (event.type === 'error' && event.code === 'sidecar_exited') {
+      this.handleUnexpectedSidecarExit(event);
+      return;
+    }
     if (event.type !== 'model_install_update') {
       return;
     }
@@ -1893,6 +1898,50 @@ export class ModelInstallManager {
     if (isTerminalInstallState(event.state)) {
       this.releaseReplacementInstall(event.installId, 'terminal');
     }
+    this.notify();
+  }
+
+  private handleUnexpectedSidecarExit(event: Extract<SidecarEvent, { type: 'error' }>): void {
+    if (this.replacementInstall !== null) {
+      return;
+    }
+    const active = this.activeInstall;
+    const current = this.currentInstallRequest;
+    if (active === null && current === null) {
+      return;
+    }
+
+    if (this.cancelStuckTimer !== null) {
+      window.clearTimeout(this.cancelStuckTimer);
+      this.cancelStuckTimer = null;
+    }
+
+    const installId = active?.installUpdate.installId ?? current?.installId ?? null;
+    const request: InstallRequest | null =
+      current ??
+      (active === null
+        ? null
+        : {
+            artifactIds: null,
+            installId: active.installUpdate.installId,
+            selection: selectionFromInstallUpdate(active.installUpdate),
+          });
+    const localized = localizeSidecarEvent(event).trim();
+    const message =
+      localized.length > 0
+        ? localized
+        : 'The sidecar process exited unexpectedly during model installation.';
+
+    this.activeInstall = null;
+    this.currentInstallRequest = null;
+    this.lastLoggedInstallStateKey = null;
+    if (request !== null) {
+      this.failedInstall = createFailedInstall(request, message);
+    }
+    if (installId !== null) {
+      this.rejectInstallWaiter(installId, new Error(message));
+    }
+    this.deps.logger?.warn('model', `active install aborted after sidecar exit: ${message}`);
     this.notify();
   }
 

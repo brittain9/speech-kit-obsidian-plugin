@@ -634,7 +634,7 @@ pub fn write_command_frame(
     write_frame(writer, JSON_FRAME_KIND, &payload)
 }
 
-fn write_audio_frame(
+pub fn write_audio_frame(
     writer: &mut impl Write,
     session_id: &str,
     frame_bytes: &[u8],

@@ -7,7 +7,7 @@ use crate::engine::capabilities::{
     AcceleratorAvailability, AcceleratorId, ModelFormat, RuntimeCapabilities, RuntimeId,
 };
 use crate::engine::traits::Runtime;
-use crate::transcription::{GpuConfig, TranscriptionError};
+use crate::transcription::{GpuConfig, TranscriptionError, ensure_runtime_cpu_supported};
 
 pub struct OnnxRuntime {
     capabilities: RuntimeCapabilities,
@@ -50,6 +50,7 @@ pub fn build_session(
     model_path: &Path,
     _gpu_config: GpuConfig,
 ) -> Result<Session, TranscriptionError> {
+    ensure_runtime_cpu_supported(RuntimeId::OnnxRuntime)?;
     Session::builder()
         .map_err(|e| TranscriptionError::transcription_failure("session builder", &e))?
         .commit_from_file(model_path)

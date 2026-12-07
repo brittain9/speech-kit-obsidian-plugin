@@ -13,8 +13,9 @@ pub(crate) const ENGLISH_LANGUAGE_TAG: &str = "en";
 /// given engine can actually serve is declared by that engine's adapter, so
 /// adding a tag here can never make a model appear eligible for a language its
 /// artifact cannot handle.
-pub(crate) const PRODUCT_LANGUAGE_TAGS: &[&str] =
-    &["en", "es", "de", "fr", "pt", "it", "nl", "ja", "hr", "sr"];
+pub(crate) const PRODUCT_LANGUAGE_TAGS: &[&str] = &[
+    "en", "es", "de", "fr", "pt", "it", "nl", "ja", "hr", "sr", "ar", "el", "ko", "pl", "vi", "zh",
+];
 pub(crate) const AUTOMATIC_LANGUAGE_TAG: &str = "auto";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -205,6 +206,51 @@ impl TranscriptionError {
             details: Some(details),
         }
     }
+
+    pub(crate) fn unsupported_cpu(details: impl Into<String>) -> Self {
+        Self {
+            code: "unsupported_cpu",
+            message: "This CPU lacks AVX2 instructions required by the local speech engine.",
+            details: Some(details.into()),
+        }
+    }
+}
+
+/// Check whether the current CPU satisfies the instruction-set baseline
+/// required by native C++/ONNX speech engines (`avx2` on `x86_64`).
+pub(crate) fn ensure_runtime_cpu_supported(
+    runtime_id: crate::engine::capabilities::RuntimeId,
+) -> Result<(), TranscriptionError> {
+    ensure_runtime_cpu_supported_with(runtime_id, || {
+        #[cfg(target_arch = "x86_64")]
+        {
+            std::arch::is_x86_feature_detected!("avx2")
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            true
+        }
+    })
+}
+
+pub(crate) fn ensure_runtime_cpu_supported_with(
+    runtime_id: crate::engine::capabilities::RuntimeId,
+    has_avx2: impl FnOnce() -> bool,
+) -> Result<(), TranscriptionError> {
+    use crate::engine::capabilities::RuntimeId;
+
+    match runtime_id {
+        RuntimeId::BergamotWasm => Ok(()),
+        RuntimeId::OnnxRuntime | RuntimeId::WhisperCpp | RuntimeId::LlamaCpp => {
+            if has_avx2() {
+                Ok(())
+            } else {
+                Err(TranscriptionError::unsupported_cpu(
+                    "x86-64 CPU does not report AVX2 support",
+                ))
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -385,5 +431,23 @@ mod tests {
         let transcript = transcript_with_stages(vec![stage]);
 
         assert!(transcript.is_final());
+    }
+
+    #[test]
+    fn cpu_baseline_check_rejects_missing_avx2_for_native_runtimes() {
+        use super::ensure_runtime_cpu_supported_with;
+        use crate::engine::capabilities::RuntimeId;
+
+        assert!(ensure_runtime_cpu_supported_with(RuntimeId::BergamotWasm, || false).is_ok());
+        for runtime in [
+            RuntimeId::OnnxRuntime,
+            RuntimeId::WhisperCpp,
+            RuntimeId::LlamaCpp,
+        ] {
+            let error = ensure_runtime_cpu_supported_with(runtime, || false)
+                .expect_err("missing AVX2 should be rejected");
+            assert_eq!(error.code, "unsupported_cpu");
+            assert!(ensure_runtime_cpu_supported_with(runtime, || true).is_ok());
+        }
     }
 }

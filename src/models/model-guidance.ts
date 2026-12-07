@@ -1,11 +1,13 @@
 import { t } from '../shared/i18n';
 
 const MODEL_TAG_LABELS: Readonly<Record<string, string>> = {
+  batch: t('models.tag.batch'),
   cpu: 'CPU',
   'full-precision': t('models.tag.fullPrecision'),
   gpu: 'GPU',
   'reduced-size': t('models.tag.reducedSize'),
   'requires-terms-review': t('models.tag.licenseTerms'),
+  'utterance-timing': t('models.tag.utteranceTiming'),
 };
 
 export function formatModelTagLabel(tag: string): string {

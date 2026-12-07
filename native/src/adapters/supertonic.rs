@@ -498,6 +498,8 @@ fn sample_latent(
     ))
 }
 fn build_session(path: &Path) -> Result<Session, SynthesisError> {
+    crate::transcription::ensure_runtime_cpu_supported(RuntimeId::OnnxRuntime)
+        .map_err(|error| SynthesisError::invalid_model(error.message))?;
     Session::builder()
         .map_err(|e| SynthesisError::invalid_model(format!("{}: {e}", path.display())))?
         .with_intra_threads(2)

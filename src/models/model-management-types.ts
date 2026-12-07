@@ -9,6 +9,7 @@ export const MODEL_FAMILY_IDS = [
   'tencent_hy_mt',
   'qwen3_asr',
   'cohere_transcribe',
+  'cohere_transcribe_2',
   'moonshine',
   'nemotron_asr',
   'parakeet_unified',
@@ -99,6 +100,7 @@ export interface ModelArtifactRecord {
   filename: string;
   required: boolean;
   role: ModelArtifactRole;
+  restore?: { sha256: string; sizeBytes: number };
   voiceId?: string;
   sha256: string;
   sizeBytes: number;

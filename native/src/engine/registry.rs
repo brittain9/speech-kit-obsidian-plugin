@@ -63,6 +63,9 @@ impl EngineRegistry {
             registry.register_adapter(Box::new(
                 crate::adapters::cohere_transcribe::CohereTranscribeAdapter,
             ));
+            registry.register_adapter(Box::new(
+                crate::adapters::cohere_transcribe_2::CohereTranscribe2Adapter,
+            ));
         }
 
         #[cfg(feature = "engine-moonshine")]

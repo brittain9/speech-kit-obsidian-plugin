@@ -17,6 +17,12 @@ export const DICTATION_LANGUAGE_OPTIONS = [
   { label: '日本語', value: 'ja' },
   { label: 'Hrvatski', value: 'hr' },
   { label: 'Српски', value: 'sr' },
+  { label: 'العربية', value: 'ar' },
+  { label: 'Ελληνικά', value: 'el' },
+  { label: '한국어', value: 'ko' },
+  { label: 'Polski', value: 'pl' },
+  { label: 'Tiếng Việt', value: 'vi' },
+  { label: '中文', value: 'zh' },
 ] as const;
 
 export type DictationLanguage = (typeof DICTATION_LANGUAGE_OPTIONS)[number]['value'];

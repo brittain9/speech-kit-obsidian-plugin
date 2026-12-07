@@ -348,6 +348,7 @@ fn load_whisper_context(
     model_file_path: &Path,
     gpu_config: &GpuConfig,
 ) -> Result<WhisperContext, TranscriptionError> {
+    crate::transcription::ensure_runtime_cpu_supported(RuntimeId::WhisperCpp)?;
     let model_path = model_file_path
         .to_str()
         .ok_or_else(|| TranscriptionError::invalid_model("model path must be valid UTF-8"))?;
