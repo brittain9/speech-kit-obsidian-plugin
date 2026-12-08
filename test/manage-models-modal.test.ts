@@ -5,7 +5,9 @@ import {
   buildModelNavigationSignature,
   deriveModelLanguageOptions,
   derivePickerFamilies,
+  derivePickerGroups,
   deriveTaskModelAvailability,
+  filterModelRowsForGroup,
   filterModelRowsForPicker,
   ManageModelsModal,
   modelMatchesLanguageFilter,
@@ -909,6 +911,114 @@ describe('model browser', () => {
     ).toBe(true);
   });
 
+  it('groups Cohere and NVIDIA families together while preserving language and search filtering', () => {
+    const cohere2 = row(sttModel('Cohere Transcribe 2 Nano', 'cohere_transcribe_2', ['en', 'ar']));
+    const cohere1 = row(sttModel('Cohere Transcribe', 'cohere_transcribe', ['en']));
+    const nemotron = row(sttModel('Nemotron 3.5', 'nemotron_asr', ['en', 'fr']));
+    const parakeet = row(sttModel('Parakeet Unified', 'parakeet_unified', ['en']));
+    const whisper = row(sttModel('Whisper', 'whisper', ['en', 'fr']));
+    const rows = [whisper, cohere2, cohere1, nemotron, parakeet];
+    const adapters = [
+      {
+        displayName: 'Whisper',
+        familyId: 'whisper' as const,
+        runtimeId: 'whisper_cpp' as const,
+        task: 'stt' as const,
+      },
+      {
+        displayName: 'Cohere Transcribe 2',
+        familyId: 'cohere_transcribe_2' as const,
+        runtimeId: 'onnx_runtime' as const,
+        task: 'stt' as const,
+      },
+      {
+        displayName: 'Cohere Transcribe',
+        familyId: 'cohere_transcribe' as const,
+        runtimeId: 'onnx_runtime' as const,
+        task: 'stt' as const,
+      },
+      {
+        displayName: 'NVIDIA Nemotron ASR',
+        familyId: 'nemotron_asr' as const,
+        runtimeId: 'onnx_runtime' as const,
+        task: 'stt' as const,
+      },
+      {
+        displayName: 'NVIDIA Parakeet Unified',
+        familyId: 'parakeet_unified' as const,
+        runtimeId: 'onnx_runtime' as const,
+        task: 'stt' as const,
+      },
+    ];
+
+    const allGroups = derivePickerGroups(adapters, rows, {
+      language: ALL_MODEL_LANGUAGES,
+      task: 'stt',
+    });
+    expect(allGroups.map((group) => group.displayName)).toEqual(['Whisper', 'Cohere', 'NVIDIA']);
+    const cohereGroup = allGroups[1];
+    const nvidiaGroup = allGroups[2];
+    if (cohereGroup === undefined || nvidiaGroup === undefined) {
+      throw new Error('Expected Cohere and NVIDIA groups');
+    }
+
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: cohereGroup,
+        language: ALL_MODEL_LANGUAGES,
+        query: '',
+        task: 'stt',
+      }),
+    ).toEqual([cohere2, cohere1]);
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: cohereGroup,
+        language: { kind: 'language', tag: 'ar' },
+        query: '',
+        task: 'stt',
+      }),
+    ).toEqual([cohere2]);
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: cohereGroup,
+        language: ALL_MODEL_LANGUAGES,
+        query: 'Transcribe 2',
+        task: 'stt',
+      }),
+    ).toEqual([cohere2]);
+
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: nvidiaGroup,
+        language: ALL_MODEL_LANGUAGES,
+        query: 'NVIDIA',
+        task: 'stt',
+      }),
+    ).toEqual([nemotron, parakeet]);
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: nvidiaGroup,
+        language: ALL_MODEL_LANGUAGES,
+        query: 'Nemotron',
+        task: 'stt',
+      }),
+    ).toEqual([nemotron]);
+    expect(
+      filterModelRowsForGroup(rows, {
+        group: nvidiaGroup,
+        language: { kind: 'language', tag: 'fr' },
+        query: '',
+        task: 'stt',
+      }),
+    ).toEqual([nemotron]);
+
+    const arabicGroups = derivePickerGroups(adapters, rows, {
+      language: { kind: 'language', tag: 'ar' },
+      task: 'stt',
+    });
+    expect(arabicGroups.map((group) => group.displayName)).toEqual(['Cohere']);
+  });
+
   it('wraps keyboard navigation and supports Home and End', () => {
     expect(resolveTabNavigationIndex(0, 'ArrowLeft', 9)).toBe(8);
     expect(resolveTabNavigationIndex(8, 'ArrowRight', 9)).toBe(0);
@@ -1065,11 +1175,11 @@ describe('model browser', () => {
         familyGroups()
           .find((group) => (group as unknown as HTMLDetailsElement).open)
           ?.querySelector('summary')?.textContent;
-      expect(openFamily()).toBe('Nemotron');
+      expect(openFamily()).toBe('NVIDIA');
       await selectLanguage(modal, 'English');
       expect(familyNames()).toEqual(['Moonshine']);
       await selectLanguage(modal, 'All languages');
-      expect(openFamily()).toBe('Nemotron');
+      expect(openFamily()).toBe('NVIDIA');
       await selectLanguage(modal, 'Français');
       expect(activeLanguage(modal)).toBe('Français');
 
@@ -1083,7 +1193,7 @@ describe('model browser', () => {
 
       await selectTask(modal, 'Speech to text');
       expect(activeLanguage(modal)).toBe('Français');
-      expect(openFamily()).toBe('Nemotron');
+      expect(openFamily()).toBe('NVIDIA');
       await selectTask(modal, 'Text to speech');
       expect(activeLanguage(modal)).toBe('Deutsch');
       await selectTask(modal, 'Translation');

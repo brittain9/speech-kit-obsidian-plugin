@@ -205,6 +205,8 @@ it('searches all task families and restores disclosure choices', async () => {
   });
   const models = [
     model('English', 'moonshine', ['en']),
+    model('Cohere Nano', 'cohere_transcribe_2', ['en', 'fr', 'ar']),
+    model('Cohere Legacy', 'cohere_transcribe', ['en']),
     model('French', 'nemotron_asr', ['fr']),
     model('Parakeet', 'parakeet_unified', ['en']),
     model('German', 'pocket_tts', ['de'], 'tts'),
@@ -212,6 +214,8 @@ it('searches all task families and restores disclosure choices', async () => {
   ];
   const families = [
     { familyId: 'moonshine', displayName: 'Moonshine', task: 'stt' },
+    { familyId: 'cohere_transcribe_2', displayName: 'Cohere Transcribe 2', task: 'stt' },
+    { familyId: 'cohere_transcribe', displayName: 'Cohere Transcribe', task: 'stt' },
     { familyId: 'nemotron_asr', displayName: 'Nemotron', task: 'stt' },
     {
       familyId: 'parakeet_unified',
@@ -247,7 +251,7 @@ it('searches all task families and restores disclosure choices', async () => {
     selectedTtsModelCapabilities: { status: 'none' },
     selectedTranslationModel: null,
   };
-  Object.assign(models[3] ?? {}, {
+  Object.assign(models[5] ?? {}, {
     artifacts: [
       {
         artifactId: 'voice-extra',
@@ -298,7 +302,17 @@ it('searches all task families and restores disclosure choices', async () => {
   const group = (name: string) =>
     groups().find((item) => item.querySelector('summary')?.textContent?.includes(name));
   expect(groups()).toHaveLength(3);
-  expect(group('NVIDIA Parakeet Unified')?.open).toBe(true);
+  expect(groups().map((item) => item.querySelector('summary')?.textContent)).toEqual([
+    'Moonshine',
+    'Cohere',
+    'NVIDIA',
+  ]);
+  expect(group('NVIDIA')?.open).toBe(true);
+  expect(group('NVIDIA')?.textContent).toContain('French');
+  expect(group('NVIDIA')?.textContent).toContain('Parakeet');
+  expect(group('Cohere')?.open).toBe(false);
+  expect(group('Cohere')?.textContent).toContain('Cohere Nano');
+  expect(group('Cohere')?.textContent).toContain('Cohere Legacy');
   expect(group('Moonshine')?.open).toBe(false);
   group('Moonshine')?.querySelector('summary')?.click();
   await vi.waitFor(() => expect(group('Moonshine')?.open).toBe(true));
@@ -341,17 +355,26 @@ it('searches all task families and restores disclosure choices', async () => {
   search.dispatchEvent(new Event('input', { bubbles: true }));
   expect(document.activeElement).toBe(search);
   expect(groups()).toHaveLength(1);
-  expect(group('Nemotron')?.open).toBe(true);
-  expect(content.textContent).toContain('French');
+  expect(group('NVIDIA')?.open).toBe(true);
+  expect(group('NVIDIA')?.textContent).toContain('French');
+  expect(group('NVIDIA')?.textContent).not.toContain('Parakeet');
   search.value = '';
   search.dispatchEvent(new Event('input', { bubbles: true }));
   expect(group('Moonshine')?.open).toBe(true);
-  expect(group('NVIDIA Parakeet Unified')?.open).toBe(true);
-  expect(group('Nemotron')?.open).toBe(false);
+  expect(group('NVIDIA')?.open).toBe(true);
+  expect(group('Cohere')?.open).toBe(false);
   search.value = 'NVIDIA';
   search.dispatchEvent(new Event('input', { bubbles: true }));
   expect(groups()).toHaveLength(1);
-  expect(group('NVIDIA Parakeet Unified')?.open).toBe(true);
+  expect(group('NVIDIA')?.open).toBe(true);
+  expect(group('NVIDIA')?.textContent).toContain('French');
+  expect(group('NVIDIA')?.textContent).toContain('Parakeet');
+  search.value = 'Cohere';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(groups()).toHaveLength(1);
+  expect(group('Cohere')?.open).toBe(true);
+  expect(group('Cohere')?.textContent).toContain('Cohere Nano');
+  expect(group('Cohere')?.textContent).toContain('Cohere Legacy');
   search.value = 'no matching model';
   search.dispatchEvent(new Event('input', { bubbles: true }));
   expect(groups()).toHaveLength(0);
@@ -364,8 +387,11 @@ it('searches all task families and restores disclosure choices', async () => {
   language.value = 'fr';
   language.dispatchEvent(new Event('change', { bubbles: true }));
   expect(document.activeElement).toBe(language);
-  expect(groups()).toHaveLength(1);
-  expect(group('Nemotron')).toBeDefined();
+  expect(groups()).toHaveLength(2);
+  expect(group('Cohere')?.textContent).toContain('Cohere Nano');
+  expect(group('Cohere')?.textContent).not.toContain('Cohere Legacy');
+  expect(group('NVIDIA')?.textContent).toContain('French');
+  expect(group('NVIDIA')?.textContent).not.toContain('Parakeet');
   state.catalog.catalogVersion += 1;
   notify();
   const refreshedLanguage = content.querySelector<HTMLSelectElement>(
@@ -427,7 +453,7 @@ it('searches all task families and restores disclosure choices', async () => {
   restoredLanguage.value = '';
   restoredLanguage.dispatchEvent(new Event('change', { bubbles: true }));
   expect(group('Moonshine')?.open).toBe(true);
-  expect(group('NVIDIA Parakeet Unified')?.open).toBe(true);
+  expect(group('NVIDIA')?.open).toBe(true);
   stt.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(group('Pocket TTS')?.open).toBe(false);
   group('Pocket TTS')?.querySelector('summary')?.focus();

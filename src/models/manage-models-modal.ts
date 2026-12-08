@@ -12,7 +12,7 @@ import type { UserFeedback } from '../shared/user-feedback';
 import { SidecarLifecycleConflictError } from '../sidecar/sidecar-lifecycle-gate';
 import { ConfirmModal } from '../ui/confirm-modal';
 import { styleDestructiveButton } from '../ui/destructive-button';
-import { localizeFamilySummary } from './catalog-localization';
+import { localizeFamilySummary, localizePickerGroupSummary } from './catalog-localization';
 import { formatModelTagLabel } from './model-guidance';
 import {
   isCancellingPhase,
@@ -214,6 +214,26 @@ interface ModelFamilyKey {
   familyId: ModelFamilyId;
 }
 
+interface PickerVendorGroupSpec {
+  displayName: string;
+  groupId: 'cohere' | 'nvidia';
+  key: string;
+}
+
+const PICKER_VENDOR_GROUPS: Partial<Record<ModelFamilyId, PickerVendorGroupSpec>> = {
+  cohere_transcribe: { displayName: 'Cohere', groupId: 'cohere', key: 'vendor:cohere' },
+  cohere_transcribe_2: { displayName: 'Cohere', groupId: 'cohere', key: 'vendor:cohere' },
+  nemotron_asr: { displayName: 'NVIDIA', groupId: 'nvidia', key: 'vendor:nvidia' },
+  parakeet_unified: { displayName: 'NVIDIA', groupId: 'nvidia', key: 'vendor:nvidia' },
+};
+
+export interface ModelPickerGroup {
+  displayName: string;
+  families: ReturnType<typeof deriveModelFamilyTabs>;
+  groupId: PickerVendorGroupSpec['groupId'] | null;
+  key: string;
+}
+
 export function derivePickerFamilies(
   adapters: readonly ReturnType<typeof deriveModelFamilyTabs>[number][],
   rows: readonly ModelRowState[],
@@ -230,6 +250,62 @@ export function derivePickerFamilies(
           modelMatchesLanguageFilter(row.model, options.language),
       ),
   );
+}
+
+export function pickerGroupKey(key: ModelFamilyKey): string {
+  return PICKER_VENDOR_GROUPS[key.familyId]?.key ?? modelFamilyKey(key);
+}
+
+export function derivePickerGroups(
+  adapters: readonly ReturnType<typeof deriveModelFamilyTabs>[number][],
+  rows: readonly ModelRowState[],
+  options: { language: ModelLanguageFilter; task: ModelPickerTask },
+): ModelPickerGroup[] {
+  const families = derivePickerFamilies(adapters, rows, options);
+  const groups: ModelPickerGroup[] = [];
+  const byKey = new Map<string, ModelPickerGroup>();
+  for (const adapter of families) {
+    const vendor = PICKER_VENDOR_GROUPS[adapter.familyId];
+    const key = vendor?.key ?? modelFamilyKey(adapter);
+    const existing = byKey.get(key);
+    if (existing !== undefined) {
+      existing.families.push(adapter);
+      continue;
+    }
+    const group: ModelPickerGroup = {
+      displayName: vendor?.displayName ?? adapter.displayName,
+      families: [adapter],
+      groupId: vendor?.groupId ?? null,
+      key,
+    };
+    byKey.set(key, group);
+    groups.push(group);
+  }
+  return groups;
+}
+
+export function filterModelRowsForGroup(
+  rows: readonly ModelRowState[],
+  options: {
+    group: ModelPickerGroup;
+    language: ModelLanguageFilter;
+    query: string;
+    task: ModelPickerTask;
+  },
+): ModelRowState[] {
+  const query = options.query.trim().toLocaleLowerCase();
+  const groupMatches =
+    query.length > 0 && options.group.displayName.toLocaleLowerCase().includes(query);
+  return options.group.families.flatMap((family) => {
+    const familyMatches =
+      groupMatches || (query.length > 0 && family.displayName.toLocaleLowerCase().includes(query));
+    return filterModelRowsForPicker(rows, {
+      activeFamily: family,
+      language: options.language,
+      query: familyMatches ? '' : options.query,
+      task: options.task,
+    });
+  });
 }
 
 function modelFamilyKey(key: ModelFamilyKey): string {
@@ -459,7 +535,7 @@ export class ManageModelsModal extends Modal {
   }
 
   private getOpenFamilies(
-    adapters: ReturnType<typeof deriveModelFamilyTabs>,
+    groups: readonly ModelPickerGroup[],
     state: Readonly<ModelManagerState>,
   ): Set<string> {
     let open = this.openFamilies.get(this.activeTask);
@@ -481,14 +557,16 @@ export class ManageModelsModal extends Modal {
       );
     const initial =
       selected?.kind === 'catalog_model' && selectedIsEligible
-        ? adapters.find(
-            (adapter) =>
-              adapter.runtimeId === selected.runtimeId && adapter.familyId === selected.familyId,
+        ? groups.find((group) =>
+            group.families.some(
+              (adapter) =>
+                adapter.runtimeId === selected.runtimeId && adapter.familyId === selected.familyId,
+            ),
           )
         : undefined;
-    const first = initial ?? adapters[0];
+    const first = initial ?? groups[0];
     if (first === undefined) return open;
-    open.add(modelFamilyKey(first));
+    open.add(first.key);
     this.openFamilies.set(this.activeTask, open);
     return open;
   }
@@ -540,7 +618,7 @@ export class ManageModelsModal extends Modal {
         ? undefined
         : families.find(
             (candidate) =>
-              candidate.getAttribute('data-family-key') === modelFamilyKey(failure.selection),
+              candidate.getAttribute('data-family-key') === pickerGroupKey(failure.selection),
           ));
     if (nextFamily === undefined) return;
     const nextRow =
@@ -592,47 +670,40 @@ export class ManageModelsModal extends Modal {
     }
     this.renderLanguageAvailability();
     const rows = this.getRunnableRows();
-    const adapters = derivePickerFamilies(deriveModelFamilyTabs(state), rows, {
+    const groups = derivePickerGroups(deriveModelFamilyTabs(state), rows, {
       language: this.getActiveLanguage(),
       task: this.activeTask,
     });
-    const open = this.getOpenFamilies(adapters, state);
+    const open = this.getOpenFamilies(groups, state);
     const searching = this.searchQuery.trim().length > 0;
-    const query = this.searchQuery.trim().toLocaleLowerCase();
     let shown = 0;
-    for (const adapter of adapters) {
-      const familyMatches = searching && adapter.displayName.toLocaleLowerCase().includes(query);
-      const familyRows = filterModelRowsForPicker(rows, {
-        activeFamily: adapter,
+    for (const group of groups) {
+      const groupRows = filterModelRowsForGroup(rows, {
+        group,
         language: this.getActiveLanguage(),
-        query: familyMatches ? '' : this.searchQuery,
+        query: this.searchQuery,
         task: this.activeTask,
       });
-      if (familyRows.length === 0) continue;
+      if (groupRows.length === 0) continue;
       shown += 1;
-      const key = modelFamilyKey(adapter);
+      const key = group.key;
       const details = this.listContainer.createEl('details', { cls: 'local-stt-model-family' });
       details.setAttribute('data-family-key', key);
       details.open = searching || open.has(key);
-      const summary = details.createEl('summary', { text: adapter.displayName });
+      const summary = details.createEl('summary', { text: group.displayName });
       summary.addEventListener('click', () => {
         if (this.searchQuery.trim().length > 0) return;
         if (details.open) open.delete(key);
         else open.add(key);
       });
-      const family = state.catalog.families.find(
-        (candidate) =>
-          candidate.task === this.activeTask &&
-          candidate.runtimeId === adapter.runtimeId &&
-          candidate.familyId === adapter.familyId,
-      );
-      if (family !== undefined && family.summary.length > 0) {
+      const summaryText = this.resolvePickerGroupSummary(group, groupRows, state);
+      if (summaryText.length > 0) {
         details.createEl('p', {
           cls: 'local-stt-family-summary',
-          text: localizeFamilySummary(family.familyId, family.summary),
+          text: summaryText,
         });
       }
-      for (const row of familyRows) {
+      for (const row of groupRows) {
         const container = details.createDiv({ cls: 'local-stt-model-row-container' });
         container.setAttribute('data-model-key', getRowKey(row));
         this.renderRow(row, container);
@@ -1209,7 +1280,7 @@ export class ManageModelsModal extends Modal {
 
     this.setActiveTask(model.task);
     const open = this.openFamilies.get(model.task) ?? new Set<string>();
-    open.add(modelFamilyKey(model));
+    open.add(pickerGroupKey(model));
     this.openFamilies.set(model.task, open);
     if (!modelMatchesLanguageFilter(model, this.getActiveLanguage())) {
       this.activeLanguages.set(this.activeTask, ALL_MODEL_LANGUAGES);
@@ -1218,6 +1289,31 @@ export class ManageModelsModal extends Modal {
       this.searchQuery = '';
       this.search?.setValue('');
     }
+  }
+
+  private resolvePickerGroupSummary(
+    group: ModelPickerGroup,
+    groupRows: readonly ModelRowState[],
+    state: Readonly<ModelManagerState>,
+  ): string {
+    const visibleFamilies = group.families.filter((member) =>
+      groupRows.some(
+        (row) => row.model.runtimeId === member.runtimeId && row.model.familyId === member.familyId,
+      ),
+    );
+    if (group.groupId !== null && visibleFamilies.length > 1) {
+      return localizePickerGroupSummary(group.groupId, '');
+    }
+    const single = visibleFamilies[0] ?? group.families[0];
+    if (single === undefined) return '';
+    const family = state.catalog.families.find(
+      (candidate) =>
+        candidate.task === this.activeTask &&
+        candidate.runtimeId === single.runtimeId &&
+        candidate.familyId === single.familyId,
+    );
+    if (family === undefined || family.summary.length === 0) return '';
+    return localizeFamilySummary(family.familyId, family.summary);
   }
 
   private getActiveLanguage(): ModelLanguageFilter {

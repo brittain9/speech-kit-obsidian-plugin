@@ -1627,6 +1627,10 @@ export const en = {
     'High-quality batch transcription with multi-gigabyte download and memory requirements.',
   'catalog.family.cohere_transcribe_2.summary':
     'Offline batch transcription in 14 languages with automatic language detection and utterance timing.',
+  'catalog.group.cohere.summary':
+    'Offline batch transcription with Cohere Transcribe 2 (14 languages with automatic language detection) and first-generation Cohere Transcribe (English).',
+  'catalog.group.nvidia.summary':
+    'Live streaming dictation with Nemotron ASR (English and multilingual) and Parakeet Unified (English). Higher CPU and memory use than Moonshine.',
   'catalog.family.moonshine.summary':
     'Shows words while you speak. Tiny favors lower resource use, Small balances speed and quality, and Medium favors quality.',
   'catalog.family.parakeet_unified.summary':
