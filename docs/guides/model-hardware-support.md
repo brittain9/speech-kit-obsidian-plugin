@@ -1,9 +1,25 @@
 # Model and hardware support
 
-Use the [family/platform matrix](../../README.md#models-and-acceleration) to choose
-an execution path. It describes the current source and supported sidecar build
-configuration, not a benchmark ranking. Your installed sidecar determines which
-families actually appear in Manage models. Source additions may precede a release.
+This guide documents the execution paths in the current source and supported
+sidecar build configuration. It is a compatibility reference, not a benchmark
+ranking. Your installed sidecar determines which families actually appear in
+**Manage models**; source additions may precede a release.
+
+## Models and acceleration
+
+| Feature and model family                     | macOS Apple silicon | Windows x86-64 | Windows ARM64 | Linux x86-64 | Linux ARM64 |
+| -------------------------------------------- | ------------------- | -------------- | ------------- | ------------ | ----------- |
+| Batch speech · Whisper                       | CPU / Metal         | CPU / CUDA*    | CPU           | CPU / CUDA*  | CPU         |
+| Batch speech · Qwen3 ASR                     | CPU / Metal         | CPU / CUDA*    | CPU           | CPU / CUDA*  | CPU         |
+| Live dictation · Moonshine (English)         | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Live dictation · Nemotron / Parakeet Unified | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Batch speech · Cohere Transcribe 2 (14 lang) | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Batch speech · Cohere Transcribe (English)   | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Read aloud · Pocket TTS / Supertonic 3       | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Translation · Firefox Translations           | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Translation · Tencent HY-MT 2                | CPU / Metal         | CPU / CUDA*    | CPU           | CPU / CUDA*  | CPU         |
+
+\* CUDA requires the optional NVIDIA sidecar on Windows or Linux x86-64. Installing it does not accelerate the CPU-only families. Metal and CUDA entries identify available backend paths, not certification of every model on every GPU.
 
 ## Platforms and packages
 
@@ -46,8 +62,11 @@ shows each model's size, language coverage, license and installed availability.
   [model catalog](../../native/catalog.json).
 - **Cohere Transcribe 2, Cohere Transcribe, Pocket TTS and Supertonic 3:** CPU ONNX
   Runtime for offline batch transcription (Cohere Transcribe 2 in 14 languages
-  plus Auto; first-generation Cohere Transcribe in English) and model-dependent
-  local voices. Installing the CUDA variant does not change these families to
+  plus Auto with utterance timestamps; first-generation Cohere Transcribe in English)
+  and model-dependent local voices. **Cohere Transcribe 2 Nano** downloads about
+  285 MB and uses about 482 MB of disk space after installation; the full
+  **Cohere Transcribe 2** model downloads about 2.30 GB and uses about 3.47 GB
+  after installation. Installing the CUDA variant does not change these families to
   GPU execution. [CPU session builder](../../native/src/runtimes/onnx.rs).
 - **Firefox Translations:** local CPU inference in its isolated Bergamot
   WebAssembly worker, with language-direction packs selected separately.

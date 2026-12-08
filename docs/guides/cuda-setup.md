@@ -5,7 +5,7 @@ builds also wire it into the separate llama.cpp helpers for Tencent HY-MT 2
 translation and Qwen3 ASR. An installed sidecar must include the relevant family.
 CUDA packages bundle the native runtime libraries, so most users only need a
 recent NVIDIA driver, not the CUDA Toolkit. Apple silicon builds use Metal
-instead. See the [model/platform matrix](../../README.md#models-and-acceleration).
+instead. See the [model/platform matrix](model-hardware-support.md#models-and-acceleration).
 
 This guide covers enabling CUDA on Windows and Linux, and building from source.
 
