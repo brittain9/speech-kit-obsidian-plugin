@@ -96,7 +96,7 @@ Local-first speech and language toolkit. Dictate live, transcribe meetings and a
 
 ### Long description
 
-*(Obsidian caps this field at 1,000 characters.)*
+_(Obsidian caps this field at 1,000 characters.)_
 
 ```text
 Speech Kit is a local-first speech and language toolkit built into your vault. Bring voice and media into Markdown, translate notes, listen with local voices, and optionally refine transcripts with AI - all on your own hardware.
