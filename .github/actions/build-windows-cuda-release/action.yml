@@ -45,6 +45,34 @@ runs:
         "CMAKE_CUDA_ARCHITECTURES=$env:CMAKE_CUDA_ARCHITECTURES_INPUT" | Out-File -FilePath $env:GITHUB_ENV -Append
         "RUST_TOOLCHAIN=$env:RUST_TOOLCHAIN_INPUT" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+    # Visual Studio 2026's MSVC 14.52 toolset crashes CUDA 13.2's cudafe++ with
+    # 0xC0000005 (ACCESS_VIOLATION) during CMake's CUDA compiler probe.
+    # windows-2025 ships MSVC 14.44 side by side; Ninja avoids cmake-rs forcing
+    # Visual Studio's default v145/14.52 toolset via -Thost=x64.
+    - name: Configure MSVC 14.44 toolchain (Windows CUDA)
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+        toolset: "14.44"
+
+    - name: Select MSVC 14.44 and Ninja (Windows CUDA)
+      shell: pwsh
+      run: |
+        $cl = (Get-Command cl.exe -ErrorAction Stop).Source
+        if ($cl -notmatch '\\14\.44\.') {
+          throw "Expected MSVC 14.44 cl.exe on PATH, got: $cl"
+        }
+        $ninja = (Get-Command ninja.exe -ErrorAction Stop).Source
+        $clCmake = $cl -replace '\\', '/'
+        "CMAKE_GENERATOR=Ninja" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CC=cl" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CXX=cl" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CXXFLAGS=/EHsc" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CUDAHOSTCXX=$clCmake" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CMAKE_CUDA_HOST_COMPILER=$clCmake" | Out-File -FilePath $env:GITHUB_ENV -Append
+        Write-Host "Selected Windows CUDA host compiler: $clCmake"
+        Write-Host "Selected Ninja: $ninja"
+
     - name: Setup Node.js + npm
       uses: ./.github/actions/setup-node-npm
       with:
