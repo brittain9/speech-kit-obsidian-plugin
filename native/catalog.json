@@ -1,5 +1,5 @@
 {
-  "catalogVersion": 10,
+  "catalogVersion": 11,
   "runtimes": [
     {
       "runtimeId": "bergamot_wasm",
@@ -43,6 +43,13 @@
       "runtimeId": "whisper_cpp",
       "displayName": "Whisper",
       "summary": "Transcribes after each pause. Whisper provides more accurate timestamps than other model families, including optional word-level timing. Tiny and Base favor speed, Small balances speed and quality, and Medium and Large favor quality."
+    },
+    {
+      "familyId": "cohere_transcribe_2",
+      "task": "stt",
+      "runtimeId": "onnx_runtime",
+      "displayName": "Cohere Transcribe 2",
+      "summary": "Offline batch transcription in 14 languages with automatic language detection and utterance timing."
     },
     {
       "familyId": "cohere_transcribe",
@@ -114,6 +121,11 @@
       "collectionId": "cohere_transcribe",
       "displayName": "Cohere Transcribe",
       "summary": "Cohere Transcribe ONNX models in three quality tiers."
+    },
+    {
+      "collectionId": "cohere_transcribe_2",
+      "displayName": "Cohere Transcribe 2",
+      "summary": "Full-size and Nano Cohere Transcribe 2 ONNX models."
     },
     {
       "collectionId": "moonshine_streaming",
@@ -541,6 +553,299 @@
           "downloadUrl": "https://huggingface.co/onnx-community/cohere-transcribe-03-2026-ONNX/resolve/main/tokenizer.json",
           "sha256": "e263c0ba13be0f0803705b002756908f84efc6e75a4c273231a01c4371908a2b",
           "sizeBytes": 1152395
+        }
+      ]
+    },
+    {
+      "runtimeId": "onnx_runtime",
+      "familyId": "cohere_transcribe_2",
+      "task": "stt",
+      "modelId": "cohere_transcribe_2_nano_q4",
+      "collectionId": "cohere_transcribe_2",
+      "displayName": "Cohere Transcribe 2 Nano",
+      "summary": "Compact 450M model for CPU batch transcription.",
+      "languageTags": [
+        "ar",
+        "de",
+        "el",
+        "en",
+        "es",
+        "fr",
+        "it",
+        "ja",
+        "ko",
+        "nl",
+        "pl",
+        "pt",
+        "vi",
+        "zh"
+      ],
+      "supportsAutomaticLanguageDetection": true,
+      "uxTags": ["cpu", "batch", "fast", "lightweight", "utterance-timing"],
+      "licenseLabel": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/blob/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/LICENSE",
+      "sourceUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/tree/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf",
+      "modelCardUrl": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano",
+      "notes": [
+        "Uses 4-bit weights across the encoder, cache initializer, and decoder.",
+        "Restored model files use about 482 MB of disk space."
+      ],
+      "artifacts": [
+        {
+          "artifactId": "encoder",
+          "role": "transcription_model",
+          "required": true,
+          "filename": "encoder/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/encoder/model.onnx",
+          "sha256": "843be8dcae072d316b6f6bbe3fe2f11ecf5c61db4d467d23479d3a155478d364",
+          "sizeBytes": 525638
+        },
+        {
+          "artifactId": "encoder_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "encoder/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/encoder/model.onnx.data.bsgz",
+          "sha256": "0116380d777d37eb485b025a3e1d73b1fed01cc0fa5278c3b5ee344c958f8ac9",
+          "sizeBytes": 223459963,
+          "restore": {
+            "sha256": "8447360f0ff3d0996b83f4864ff0e4a01649c5e06225a7fa4a8b222d72f22870",
+            "sizeBytes": 369399808
+          }
+        },
+        {
+          "artifactId": "cache_init",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "cache_init/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/cache_init/model.onnx",
+          "sha256": "32736cb129c7929aa5b2e37ae864981eff86832c7e66c1f39ed1c873d48e0f15",
+          "sizeBytes": 13286
+        },
+        {
+          "artifactId": "cache_init_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "cache_init/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/cache_init/model.onnx.data.bsgz",
+          "sha256": "1f554d5d404e74458abd575f8db3d5deca5cca6c411dd25942c397d9500ff3a8",
+          "sizeBytes": 4731178,
+          "restore": {
+            "sha256": "d9b3bc0ec71c2166733d0c6bf0bd11cdbf305ea2d50c0f1c997e2ae6b8d1a438",
+            "sizeBytes": 5734400
+          }
+        },
+        {
+          "artifactId": "decoder",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "decoder/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/decoder/model.onnx",
+          "sha256": "217598cecc5bd27cfea934d73c6985d8e603d95500629db2e4116bbcd30f8ca4",
+          "sizeBytes": 81613
+        },
+        {
+          "artifactId": "decoder_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "decoder/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/decoder/model.onnx.data.bsgz",
+          "sha256": "adee318d37e2aed546786edc48dbf2de42e0cbcb4de53a40af1629cc3d703a9b",
+          "sizeBytes": 54005793,
+          "restore": {
+            "sha256": "d920308c540eda9bbd5b704ceb0abfc4bc89c8621c86903418baf24c3a786369",
+            "sizeBytes": 103862272
+          }
+        },
+        {
+          "artifactId": "frontend",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "frontend.f32",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/frontend.f32",
+          "sha256": "9146ac7cbdcc9daa9d28e4ef7ee9959b44a6990a30e8af2698ead4ab49176f9f",
+          "sizeBytes": 133184
+        },
+        {
+          "artifactId": "manifest",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "manifest.json",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/manifest.json",
+          "sha256": "ab3f434734deb2dcaa79f08d1100abe6800c309ec5635a6781126f15728ba0a6",
+          "sizeBytes": 19457
+        },
+        {
+          "artifactId": "tokenizer",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "tokenizer.json",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/tokenizer.json",
+          "sha256": "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5",
+          "sizeBytes": 1816684
+        },
+        {
+          "artifactId": "license",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "LICENSE",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "sizeBytes": 11358
+        },
+        {
+          "artifactId": "notice",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "NOTICE.md",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/resolve/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/NOTICE.md",
+          "sha256": "f759d935a336aaeb73ca8740ea49fb9dc3b06b91d5a3a3c09d21371f2f05a4fe",
+          "sizeBytes": 919
+        }
+      ]
+    },
+    {
+      "runtimeId": "onnx_runtime",
+      "familyId": "cohere_transcribe_2",
+      "task": "stt",
+      "modelId": "cohere_transcribe_2_int8",
+      "collectionId": "cohere_transcribe_2",
+      "displayName": "Cohere Transcribe 2",
+      "summary": "Larger 2B batch model with 8-bit encoder weights and an FP32 decoder.",
+      "languageTags": [
+        "ar",
+        "de",
+        "el",
+        "en",
+        "es",
+        "fr",
+        "it",
+        "ja",
+        "ko",
+        "nl",
+        "pl",
+        "pt",
+        "vi",
+        "zh"
+      ],
+      "supportsAutomaticLanguageDetection": true,
+      "uxTags": ["cpu", "batch", "accuracy", "utterance-timing"],
+      "licenseLabel": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/LICENSE",
+      "sourceUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/tree/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8",
+      "modelCardUrl": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
+      "notes": ["Restored model files use about 3.47 GB of disk space."],
+      "artifacts": [
+        {
+          "artifactId": "encoder",
+          "role": "transcription_model",
+          "required": true,
+          "filename": "encoder/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/encoder/model.onnx",
+          "sha256": "a57550f7e7a0477ea0f6997fb02ec14b28cdfa7a8c5bb377db4587060807f5c5",
+          "sizeBytes": 1065270
+        },
+        {
+          "artifactId": "encoder_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "encoder/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/encoder/model.onnx.data.bsgz",
+          "sha256": "8d911d4e0f3553a25173154fa03e779a14738f64688489cc3c678195b215ad36",
+          "sizeBytes": 2082920773,
+          "restore": {
+            "sha256": "2fa15e327440a8a666400bac555c781dfb2efebc726bcb829f4ce5015a67da00",
+            "sizeBytes": 2904467456
+          }
+        },
+        {
+          "artifactId": "cache_init",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "cache_init/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/cache_init/model.onnx",
+          "sha256": "e22061ce13340265b49dc4e97152aa1cb32ee3e0e4af92b3c7b41795f769cd0b",
+          "sizeBytes": 24600
+        },
+        {
+          "artifactId": "cache_init_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "cache_init/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/cache_init/model.onnx.data.bsgz",
+          "sha256": "997e596a9d1cad9154647ceba27007818c151686523dd4a6a7077034252e98cd",
+          "sizeBytes": 18190937,
+          "restore": {
+            "sha256": "f08190a766a5448017f3ee40e89ef5b19d229a97bd73180fba00d954d574572c",
+            "sizeBytes": 20348928
+          }
+        },
+        {
+          "artifactId": "decoder",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "decoder/model.onnx",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/decoder/model.onnx",
+          "sha256": "382ea80d1cca7bbea1a14d61cceb22fe46fa5d15ceb86c481cac7b24964d7112",
+          "sizeBytes": 140118
+        },
+        {
+          "artifactId": "decoder_data",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "decoder/model.onnx.data",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/decoder/model.onnx.data.bsgz",
+          "sha256": "bae3e55df20c24d468f29d68cd841cabd6d9b8a0966b77455ecb7dda969a22d0",
+          "sizeBytes": 191270406,
+          "restore": {
+            "sha256": "d1a03d71a842e4bbc0ca5cf168f7b78107853c99c6478adc2b99bd775022425d",
+            "sizeBytes": 536973312
+          }
+        },
+        {
+          "artifactId": "frontend",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "frontend.f32",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/frontend.f32",
+          "sha256": "9146ac7cbdcc9daa9d28e4ef7ee9959b44a6990a30e8af2698ead4ab49176f9f",
+          "sizeBytes": 133184
+        },
+        {
+          "artifactId": "manifest",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "manifest.json",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/manifest.json",
+          "sha256": "4cb6221d51f04c243ab7b82cacbb34a38b4643044eec48ad2ef789184bada580",
+          "sizeBytes": 19378
+        },
+        {
+          "artifactId": "tokenizer",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "tokenizer.json",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/tokenizer.json",
+          "sha256": "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5",
+          "sizeBytes": 1816684
+        },
+        {
+          "artifactId": "license",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "LICENSE",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "sizeBytes": 11358
+        },
+        {
+          "artifactId": "notice",
+          "role": "supporting_file",
+          "required": true,
+          "filename": "NOTICE.md",
+          "downloadUrl": "https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/resolve/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/NOTICE.md",
+          "sha256": "86f7ff3d0258c7975ee9338f19b5b81956a19347ff82ae3e7d25f52fd652963a",
+          "sizeBytes": 829
         }
       ]
     },

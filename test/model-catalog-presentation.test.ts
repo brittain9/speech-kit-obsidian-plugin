@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import catalog from '../native/catalog.json';
+import { supportedDictationLanguageOptions } from '../src/language/dictation-language';
 
 describe('model catalog presentation', () => {
   it('explains the Whisper timestamp advantage at the family level', () => {
@@ -65,6 +66,37 @@ describe('model catalog presentation', () => {
     expect(
       model?.artifacts.reduce((total, artifact) => total + artifact.sizeBytes, 0),
     ).toBeGreaterThan(2_000_000_000);
+  });
+
+  it('offers Auto and the 14 Cohere Transcribe 2 languages for both variants', () => {
+    const models = catalog.models.filter((model) => model.familyId === 'cohere_transcribe_2');
+    expect(models.map((model) => model.displayName)).toEqual([
+      'Cohere Transcribe 2 Nano',
+      'Cohere Transcribe 2',
+    ]);
+    for (const model of models) {
+      const options = supportedDictationLanguageOptions(
+        { kind: 'list', tags: model.languageTags },
+        model.supportsAutomaticLanguageDetection,
+      );
+      expect(options.map(({ value }) => value).sort()).toEqual([
+        'ar',
+        'auto',
+        'de',
+        'el',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'ja',
+        'ko',
+        'nl',
+        'pl',
+        'pt',
+        'vi',
+        'zh',
+      ]);
+    }
   });
 
   it('ships the pinned Apache-2.0 HY-MT 2 Q4 models with presentation-only resource metadata', () => {

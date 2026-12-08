@@ -109,9 +109,10 @@ It is derived, not restated, so it cannot drift.
 
 ## Current support matrix
 
-Speech columns are the exact models: batch is Whisper Large V3 Turbo, live is
-Nemotron 3.5 ASR Streaming, read aloud is Supertonic 3. Translation is recorded
-per direction because Mozilla releases directions independently.
+Batch coverage comes from Whisper Large V3 Turbo and Cohere Transcribe 2. Live
+coverage comes from Nemotron 3.5 ASR Streaming, and read aloud comes from
+Supertonic 3. Translation is recorded per direction because Mozilla releases
+directions independently.
 
 | Language   | Tag  | Tier      | Batch | Live | Read aloud | UI         | en→ | →en |
 | ---------- | ---- | --------- | ----- | ---- | ---------- | ---------- | --- | --- |
@@ -125,10 +126,16 @@ per direction because Mozilla releases directions independently.
 | 日本語     | `ja` | Full      | ✅    | ✅   | ✅         | ✅         | ✅  | ✅  |
 | Hrvatski   | `hr` | Full      | ✅    | ✅   | ✅         | ✅         | ⏸   | ❌  |
 | Српски     | `sr` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ⏸   | ❌  |
+| العربية    | `ar` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
+| Ελληνικά   | `el` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
+| 한국어     | `ko` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
+| Polski     | `pl` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
+| Tiếng Việt | `vi` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
+| 中文       | `zh` | Dictation | ✅    | ❌   | ❌         | ❌ by rule | ✅  | ✅  |
 
 ✅ shipped · 🔜 planned, [#359](https://github.com/brittain9/speech-kit-obsidian-plugin/issues/359) · ⏸ available upstream, deferred · ❌ no released model
 
-Notes on the two most recent rows:
+Notes on Croatian and Serbian:
 
 - Croatian is Full tier and earned its UI catalog under [the localization
 rule](#the-localization-rule). `src/locales/hr.ts` ships complete; it has not
@@ -173,12 +180,13 @@ artifact. These are the four checks, with the authoritative source for each:
 | Model                      | Where to check                                                                                                                                                                                 | What counts as a yes                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Whisper Large V3 Turbo     | [whisper.cpp language map](https://github.com/ggml-org/whisper.cpp/blob/master/src/whisper.cpp#L2707-L2753)                                                                                    | tag present in the map, artifact is not `.en`                                     |
+| Cohere Transcribe 2        | [Pinned ONNX export manifest](https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/manifest.json)                                        | tag present in `prompts`                                                          |
 | Nemotron 3.5 ASR Streaming | `prompt_dictionary` in the pinned [`processor_config.json`](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/blob/f3d333391852ba876df169dcc9ba902d25b6ab0b/processor_config.json) | tag present; record its integer index                                             |
 | Supertonic 3               | [model card supported languages](https://huggingface.co/Supertone/supertonic-3#supported-languages)                                                                                            | an explicit language path, not the `na` fallback                                  |
 | Firefox Translations       | [Mozilla model registry](https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json)                                                                  | `releaseStatus: "Release"` on the direction — **check each direction separately** |
 
-Cohere Transcribe, Moonshine, and Pocket TTS are English-only by artifact. They
-are not part of this check and should not be touched by a language PR.
+First-generation Cohere Transcribe and Moonshine are English-only by artifact.
+Pocket TTS uses a separate artifact for each supported language.
 
 Record every answer including the noes — the noes are what the UI has to explain
 and what feeds the new-model decision later.

@@ -29,11 +29,13 @@ Install the models you need in **Settings → Speech Kit → Manage models**. Av
 | ------------------------------------- | ------------------------------------------------ |
 | English live dictation                | Moonshine, English Nemotron, or Parakeet Unified |
 | Multilingual live dictation           | Nemotron 3.5 ASR                                 |
-| File transcription or batch dictation | Whisper, Cohere Transcribe, or Qwen3 ASR         |
+| File transcription or batch dictation | Whisper, Cohere Transcribe 2, or Qwen3 ASR       |
 | Local voices                          | Pocket TTS or Supertonic 3                       |
 | Local translation                     | Firefox Translations or Tencent HY-MT 2          |
 
 The setup wizard helps you install the native engine and your first speech model. Review each model’s download size and license before installing it. NVIDIA streaming models run on CPU; performance and delay depend on your computer.
+
+**Cohere Transcribe 2 Nano** and **Cohere Transcribe 2** are optional CPU models for offline batch dictation and audio or video file transcription. Nano downloads about **285 MB** and uses about 482 MB of disk space after installation. The full model downloads about **2.30 GB** and uses about 3.47 GB after installation. Both offer verbatim transcription, automatic language detection in 14 languages, and utterance timestamps.
 
 ## Dictate, transcribe, translate, listen, and refine
 
@@ -61,11 +63,11 @@ Both commands can optionally run one of your AI presets on the complete transcri
 
 Speech Kit supports desktop Obsidian on macOS, Windows, and Linux. Acceleration and system-audio support depend on the platform and model.
 
-| Platform | Architecture                                                | Acceleration                       | System audio           |
-| -------- | ----------------------------------------------------------- | ---------------------------------- | ---------------------- |
-| macOS    | Apple silicon                                               | Model-dependent Metal              | macOS 14.2 or later    |
-| Windows  | x86-64, ARM64 (Snapdragon 8cx or newer)                     | Optional NVIDIA CUDA (x86-64 only) | Supported              |
-| Linux    | x86-64, ARM64 glibc (ARMv8.2 or newer, e.g. Raspberry Pi 5) | Optional NVIDIA CUDA (x86-64 only) | PulseAudio or PipeWire |
+| Platform | Architecture                                              | Acceleration                       | System audio           |
+| -------- | --------------------------------------------------------- | ---------------------------------- | ---------------------- |
+| macOS    | Apple silicon                                             | Model-dependent Metal              | macOS 14.2 or later    |
+| Windows  | x86-64 (AVX2 required), ARM64 (Snapdragon 8cx or newer)   | Optional NVIDIA CUDA (x86-64 only) | Supported              |
+| Linux    | x86-64 (AVX2 required), ARM64 glibc (ARMv8.2+, e.g. Pi 5) | Optional NVIDIA CUDA (x86-64 only) | PulseAudio or PipeWire |
 
 For Linux and CUDA requirements, see the [Linux guide](docs/guides/linux-support.md) and [CUDA guide](docs/guides/cuda-setup.md). Mobile Obsidian is not supported.
 
@@ -79,6 +81,7 @@ These are the execution paths in the current source and sidecar build configurat
 | Batch speech · Qwen3 ASR                     | CPU / Metal         | CPU / CUDA*    | CPU           | CPU / CUDA*  | CPU         |
 | Live dictation · Moonshine (English)         | CPU                 | CPU            | CPU           | CPU          | CPU         |
 | Live dictation · Nemotron / Parakeet Unified | CPU                 | CPU            | CPU           | CPU          | CPU         |
+| Batch speech · Cohere Transcribe 2 (14 lang) | CPU                 | CPU            | CPU           | CPU          | CPU         |
 | Batch speech · Cohere Transcribe (English)   | CPU                 | CPU            | CPU           | CPU          | CPU         |
 | Read aloud · Pocket TTS / Supertonic 3       | CPU                 | CPU            | CPU           | CPU          | CPU         |
 | Translation · Firefox Translations           | CPU                 | CPU            | CPU           | CPU          | CPU         |
@@ -107,10 +110,11 @@ Each feature is served by a different model, so coverage is tracked per feature 
 | English, Spanish, German, French, Portuguese, Italian, Dutch, Japanese |      ✅       |       ✅       |     ✅     |     ✅      |    ✅     |
 | Croatian                                                               |      ✅       |       ✅       |     ✅     |      —      |    ✅     |
 | Serbian                                                                |      ✅       |       —        |     —      |      —      |     —     |
+| Arabic, Chinese, Greek, Korean, Polish, Vietnamese                     |      ✅       |       —        |     —      |     ✅      |     —     |
 
 ✅ supported · — not yet available
 
-Coverage depends on the selected model: Whisper Large V3 Turbo covers the transcription languages above, while English models support English only. Multilingual live models do not currently cover Serbian. Translation coverage depends on the selected model. Firefox Translations covers English-anchored directions; Tencent HY-MT 2 supports all-to-all translation among 38 languages, including languages outside the table above.
+Whisper Large V3 Turbo covers the first ten transcription languages in the table. Cohere Transcribe 2 and Nano cover the eight languages in the first row plus all six in the last row. Qwen3 ASR covers the eight languages in the first row. English-only models cover English. Firefox Translations covers English-anchored directions. Tencent HY-MT 2 supports all-to-all translation among 38 languages, including languages outside the table.
 
 ## Local-first, private by default
 

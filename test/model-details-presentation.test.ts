@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import catalog from '../native/catalog.json';
 import { buildModelDetailsPresentation } from '../src/models/model-details-presentation';
 import type { ModelManagerState } from '../src/models/model-install-manager';
 import {
@@ -178,6 +179,18 @@ describe('buildModelDetailsPresentation', () => {
       expect(link.attributes.get('target')).toBe('_blank');
       expect(link.attributes.get('rel')).toBe('noopener noreferrer');
     }
+  });
+
+  it('shows both download and restored size for a packed model', () => {
+    const nano = catalog.models.find(
+      (model) => model.modelId === 'cohere_transcribe_2_nano_q4',
+    ) as CatalogModelRecord;
+    const modal = new ModelDetailsModal({} as never, nano, null, null);
+    modal.open();
+
+    expect(elementTexts(modal.contentEl as unknown as TestElement)).toEqual(
+      expect.arrayContaining(['Download size', '271.6 MiB', 'Installed size', '459.3 MiB']),
+    );
   });
 
   it('opens details from the latest selected TTS state at click time', () => {

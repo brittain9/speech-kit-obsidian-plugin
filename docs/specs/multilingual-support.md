@@ -5,7 +5,10 @@
 Implementation status: the first verified matrix is implemented for English,
 Spanish, German, French, Portuguese, Italian, Dutch, and Japanese on Nemotron
 3.5 ASR and Whisper Large V3 Turbo, including explicit automatic detection.
-Cohere Transcribe, Moonshine, and `.en` Whisper artifacts remain English-only.
+Both Cohere Transcribe 2 variants support automatic detection and 14 explicit
+languages, adding Arabic, Chinese, Greek, Korean, Polish, Vietnamese to the
+eight listed above. First-generation Cohere Transcribe, Moonshine, and `.en`
+Whisper artifacts remain English-only.
 The plugin UI and built-in transform labels are localized independently of the
 dictation language.
 
@@ -23,10 +26,10 @@ dictation language.
   automatically detected English gets the English hallucination rules while
   other languages do not. Engines that cannot report a detected language use
   only language-neutral rules.
-- The committed human-speech corpus covers every enabled base language with a
-  pinned Google FLEURS validation recording. It is a deterministic read-speech
-  regression floor; release validation still includes broader native-speaker
-  review before broadening the matrix.
+- The committed human-speech corpus covers the initial language matrix with
+  pinned Google FLEURS validation recordings. It provides a deterministic
+  read-speech regression floor. Release validation includes broader
+  native-speaker review before broadening the matrix.
 
 The former English-only constraint existed at every layer. This migration
 replaced the following behaviors:

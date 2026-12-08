@@ -5,6 +5,8 @@ pub mod tencent_hy_mt;
 
 #[cfg(feature = "engine-cohere-transcribe")]
 pub mod cohere_transcribe;
+#[cfg(feature = "engine-cohere-transcribe")]
+pub mod cohere_transcribe_2;
 
 #[cfg(feature = "engine-moonshine")]
 pub mod moonshine;

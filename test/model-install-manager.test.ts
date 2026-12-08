@@ -3597,6 +3597,70 @@ describe('ModelInstallManager', () => {
 
       expect(harness.getSettings().selectedModelCapabilitiesSnapshot).toBeNull();
     });
+
+    it('fails active install with a clear error instead of hanging when the sidecar exits during validation', async () => {
+      const harness = createManagerHarness();
+      configureSidecarForInit(harness.sidecarConnection);
+      harness.sidecarConnection.listInstalledModels.mockResolvedValue({ models: [] });
+      await harness.manager.init();
+
+      harness.sidecarConnection.installModel.mockImplementation(async ({ installId }) => {
+        const queued = sampleInstallUpdate({
+          installId,
+          modelId: 'moonshine_tiny_streaming_en',
+          familyId: 'moonshine',
+          runtimeId: 'onnx_runtime',
+          state: 'queued',
+        });
+        harness.emit({ ...queued, type: 'model_install_update' });
+        return { ...queued, type: 'model_install_update' };
+      });
+
+      const installPromise = harness.manager.installAndWait({
+        familyId: 'moonshine',
+        kind: 'catalog_model',
+        modelId: 'moonshine_tiny_streaming_en',
+        runtimeId: 'onnx_runtime',
+      });
+      await Promise.resolve();
+
+      const activeId = harness.manager.getState().activeInstall?.installUpdate.installId;
+      expect(activeId).toBeDefined();
+
+      harness.emit({
+        type: 'model_install_update',
+        runtimeId: 'onnx_runtime',
+        familyId: 'moonshine',
+        modelId: 'moonshine_tiny_streaming_en',
+        installId: activeId as string,
+        state: 'probing',
+        downloadedBytes: 50_000_000,
+        totalBytes: 50_000_000,
+        message: 'Validating model',
+        details: null,
+      });
+      expect(harness.manager.getState().activeInstall?.installUpdate.state).toBe('probing');
+
+      harness.emit({
+        type: 'error',
+        code: 'sidecar_exited',
+        message: 'The sidecar process exited unexpectedly.',
+        details: 'code: null, signal: SIGILL',
+      });
+
+      await expect(installPromise).rejects.toThrow('The sidecar process exited unexpectedly.');
+      const state = harness.manager.getState();
+      expect(state.activeInstall).toBeNull();
+      expect(state.failedInstall).toMatchObject({
+        failureId: activeId,
+        message: 'The sidecar process exited unexpectedly.',
+        selection: {
+          familyId: 'moonshine',
+          modelId: 'moonshine_tiny_streaming_en',
+          runtimeId: 'onnx_runtime',
+        },
+      });
+    });
   });
 });
 

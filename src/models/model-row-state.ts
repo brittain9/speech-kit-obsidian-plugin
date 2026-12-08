@@ -355,6 +355,8 @@ function resolveFamilyDisplayName(
   switch (familyId) {
     case 'cohere_transcribe':
       return 'Cohere Transcribe';
+    case 'cohere_transcribe_2':
+      return 'Cohere Transcribe 2';
     case 'firefox_translations':
       return 'Firefox Translations';
     case 'tencent_hy_mt':

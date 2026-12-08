@@ -31,6 +31,7 @@ export interface ModelDetailsPresentation {
   capabilityLabels: string[] | null;
   displayName: string;
   installPath: string | null;
+  installedSizeBytes: number | null;
   licenseLabel: string;
   licenseUrl: string;
   modelCardUrl: string | null;
@@ -61,6 +62,15 @@ export function buildModelDetailsPresentation(
           }),
     displayName: model.displayName,
     installPath: installedModel?.installPath ?? null,
+    installedSizeBytes: model.artifacts.some((artifact) => artifact.restore !== undefined)
+      ? (installedModel?.totalSizeBytes ??
+        model.artifacts
+          .filter((artifact) => artifact.required)
+          .reduce(
+            (total, artifact) => total + (artifact.restore?.sizeBytes ?? artifact.sizeBytes),
+            0,
+          ))
+      : null,
     licenseLabel: model.licenseLabel,
     licenseUrl: model.licenseUrl,
     modelCardUrl: model.modelCardUrl,

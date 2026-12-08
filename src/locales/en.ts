@@ -1463,6 +1463,8 @@ export const en = {
   'models.external.requirements.whisper.language':
     'Whisper files with .en weights are English-only; multilingual weights expose the verified language selector and automatic detection.',
   'models.details.totalSize': 'Total size',
+  'models.details.downloadSize': 'Download size',
+  'models.details.installedSize': 'Installed size',
   'models.details.source': 'Source',
   'models.details.license': 'License',
   'models.details.capabilities': 'Capabilities',
@@ -1491,6 +1493,8 @@ export const en = {
   'models.tag.fullPrecision': 'Full precision',
   'models.tag.reducedSize': 'Reduced size',
   'models.tag.licenseTerms': 'License terms',
+  'models.tag.batch': 'Batch',
+  'models.tag.utteranceTiming': 'Utterance timing',
   'models.progress.preparing': 'Preparing install',
   'models.progress.downloading': 'Downloading',
   'models.progress.verifying': 'Verifying download',
@@ -1544,6 +1548,8 @@ export const en = {
   'sidecarError.synthesis_failed': 'Local speech synthesis failed.',
   'sidecarError.synthesis_worker_unavailable': 'The local speech synthesis worker is unavailable.',
   'sidecarError.transcription_failure': 'Local transcription failed.',
+  'sidecarError.unsupported_cpu':
+    'This CPU lacks AVX2 instructions required by the local speech engine.',
   'sidecarError.unsupported_engine': 'The requested engine is not available in this build.',
   'sidecarError.unsupported_language':
     'The selected model does not support this dictation language.',
@@ -1584,6 +1590,9 @@ export const en = {
     'Middle Cohere variant by download size, using 8-bit quantization.',
   'catalog.cohere_transcribe_q4.summary':
     'Smallest Cohere variant; 4-bit quantization reduces size at a quality cost.',
+  'catalog.cohere_transcribe_2_int8.summary':
+    'Larger 2B batch model with 8-bit encoder weights and an FP32 decoder.',
+  'catalog.cohere_transcribe_2_nano_q4.summary': 'Compact 450M model for CPU batch transcription.',
   'catalog.moonshine_tiny_streaming_en.summary':
     'Fastest Moonshine streaming model at 34M parameters, designed for low-end CPUs.',
   'catalog.moonshine_small_streaming_en.summary':
@@ -1616,6 +1625,12 @@ export const en = {
     'Transcribes after each pause. Whisper provides more accurate timestamps than other model families, including optional word-level timing. Tiny and Base favor speed, Small balances speed and quality, and Medium and Large favor quality.',
   'catalog.family.cohere_transcribe.summary':
     'High-quality batch transcription with multi-gigabyte download and memory requirements.',
+  'catalog.family.cohere_transcribe_2.summary':
+    'Offline batch transcription in 14 languages with automatic language detection and utterance timing.',
+  'catalog.group.cohere.summary':
+    'Offline batch transcription with Cohere Transcribe 2 (14 languages with automatic language detection) and first-generation Cohere Transcribe (English).',
+  'catalog.group.nvidia.summary':
+    'Live streaming dictation with Nemotron ASR (English and multilingual) and Parakeet Unified (English). Higher CPU and memory use than Moonshine.',
   'catalog.family.moonshine.summary':
     'Shows words while you speak. Tiny favors lower resource use, Small balances speed and quality, and Medium favors quality.',
   'catalog.family.parakeet_unified.summary':

@@ -209,8 +209,19 @@ export class ModelDetailsModal extends Modal {
     const dl = this.contentEl.createEl('dl', { cls: 'local-stt-details-grid' });
 
     if (presentation.totalSizeBytes > 0) {
-      dl.createEl('dt', { text: t('models.details.totalSize') });
+      dl.createEl('dt', {
+        text: t(
+          presentation.installedSizeBytes === null
+            ? 'models.details.totalSize'
+            : 'models.details.downloadSize',
+        ),
+      });
       dl.createEl('dd', { text: formatBytes(presentation.totalSizeBytes) });
+    }
+
+    if (presentation.installedSizeBytes !== null) {
+      dl.createEl('dt', { text: t('models.details.installedSize') });
+      dl.createEl('dd', { text: formatBytes(presentation.installedSizeBytes) });
     }
 
     dl.createEl('dt', { text: t('models.details.source') });
@@ -269,7 +280,13 @@ export class ModelDetailsModal extends Modal {
       headerRow.createEl('th', {
         text: t('models.details.files', { count: presentation.artifacts.length }),
       });
-      headerRow.createEl('th', { text: t('models.details.size') });
+      headerRow.createEl('th', {
+        text: t(
+          presentation.installedSizeBytes === null
+            ? 'models.details.size'
+            : 'models.details.downloadSize',
+        ),
+      });
 
       const tbody = table.createEl('tbody');
       for (const artifact of presentation.artifacts) {

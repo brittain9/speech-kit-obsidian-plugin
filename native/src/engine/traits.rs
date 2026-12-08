@@ -31,6 +31,15 @@ pub trait ModelFamilyAdapter: Send + Sync {
         self.probe_model(path)?;
         Ok(self.capabilities().supported_languages.clone())
     }
+    /// Resolve language support before starting a managed session. Installation
+    /// and explicit model probes still validate the full artifact.
+    fn managed_session_language_support(
+        &self,
+        path: &Path,
+    ) -> Result<LanguageSupport, TranscriptionError> {
+        self.probe_model_and_language_support(path)
+    }
+
     fn load(&self, path: &Path, gpu: GpuConfig)
     -> Result<Box<dyn LoadedModel>, TranscriptionError>;
 

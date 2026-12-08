@@ -45,6 +45,7 @@ impl ModelFamilyAdapter for TencentHyMtAdapter {
         &CAPABILITIES
     }
     fn probe_model(&self, path: &Path) -> Result<(), TranscriptionError> {
+        crate::transcription::ensure_runtime_cpu_supported(RuntimeId::LlamaCpp)?;
         validate_model_path(path)?;
         let mut magic = [0_u8; 4];
         File::open(path)

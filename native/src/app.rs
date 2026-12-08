@@ -380,9 +380,14 @@ impl AppState {
                 model_store_path_override,
                 request_id,
             } => {
-                match resolve_model_store_info(model_store_path_override.as_deref())
-                    .and_then(|info| scan_installed_models(&self.catalog, &info.path))
-                {
+                match resolve_model_store_info(model_store_path_override.as_deref()).and_then(
+                    |info| {
+                        if !self.install_manager.has_active_install() {
+                            crate::installer::cleanup_stale_staging_dirs_in_store(&info.path);
+                        }
+                        scan_installed_models(&self.catalog, &info.path)
+                    },
+                ) {
                     Ok(models) => events.push(Event::InstalledModels { models, request_id }),
                     Err(error) => events.push(correlated_error_event(
                         "invalid_model_store",
@@ -1143,7 +1148,7 @@ impl AppState {
         selection: SelectedModel,
         model_store_path_override: Option<&str>,
     ) -> Event {
-        match self.resolve_selected_model(&selection, model_store_path_override) {
+        match self.resolve_selected_model(&selection, model_store_path_override, true) {
             Ok(resolved_model) => {
                 let mut merged_capabilities = self
                     .registry
@@ -1699,7 +1704,7 @@ impl AppState {
         model_store_path_override: Option<&str>,
     ) -> Result<ResolvedModelSelection, Box<Event>> {
         let resolved = self
-            .resolve_selected_model(selection, model_store_path_override)
+            .resolve_selected_model(selection, model_store_path_override, false)
             .map_err(|event| match *event {
                 Event::ModelProbeResult {
                     details,
@@ -1760,6 +1765,7 @@ impl AppState {
         &self,
         selection: &SelectedModel,
         model_store_path_override: Option<&str>,
+        explicit_probe: bool,
     ) -> Result<ResolvedModelSelection, Box<Event>> {
         let runtime_id = selection.runtime_id();
         let family_id = selection.family_id();
@@ -1832,7 +1838,15 @@ impl AppState {
                 })?;
                 let adapter_language_support = self
                     .registry
-                    .probe_model_and_language_support(runtime_id, family_id, &resolved_path)
+                    .adapter(runtime_id, family_id)
+                    .ok_or_else(|| crate::engine::missing_adapter_error(runtime_id, family_id))
+                    .and_then(|adapter| {
+                        if explicit_probe {
+                            adapter.probe_model_and_language_support(&resolved_path)
+                        } else {
+                            adapter.managed_session_language_support(&resolved_path)
+                        }
+                    })
                     .map_err(|error| {
                         probe_error(
                             ModelProbeStatus::Invalid,
@@ -4486,6 +4500,7 @@ mod tests {
                     download_url: "https://example.com/model.bin".to_string(),
                     filename: "model.bin".to_string(),
                     required: true,
+                    restore: None,
                     role: ArtifactRole::TranscriptionModel,
                     voice_id: None,
                     sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

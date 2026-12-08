@@ -66,6 +66,10 @@ pub struct Segmenter {
 
 impl Segmenter {
     pub fn new() -> Result<Self, String> {
+        crate::transcription::ensure_runtime_cpu_supported(
+            crate::engine::capabilities::RuntimeId::OnnxRuntime,
+        )
+        .map_err(|error| error.message.to_string())?;
         let session = Session::builder()
             .map_err(|e| format!("failed to create ONNX session builder: {e}"))?
             .commit_from_memory(MODEL_BYTES)

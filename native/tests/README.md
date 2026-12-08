@@ -75,6 +75,28 @@ graphs and default voice on first run):
 npm run test:sidecar:supertonic:smoke
 ```
 
+Cohere Transcribe 2 managed-install acceptance and comparison. Set
+`STT_TEST_COHERE_2_STORE` to an absolute, disposable model directory. The Nano
+and full tests download and install the pinned bundles through the sidecar
+protocol, verify the restored disk usage, and remove the test installations
+when they finish. Run them in order:
+
+```sh
+for case in nano_managed full_managed whisper_turbo_baseline; do
+  cargo test --locked --release --manifest-path native/Cargo.toml \
+    --no-default-features --features engine-cohere-transcribe,engine-whisper \
+    --test cohere_transcribe_2_e2e "$case" -- --ignored --nocapture --test-threads=1 || break
+done
+```
+
+The benchmark prints WER, time from first input to useful text, delay from Stop
+to the final text, effective throughput, and peak sidecar RSS on Linux. The
+English and German clips run in Auto and with explicit language selection.
+The managed-model tests also cover silence, short speech, longer file audio,
+and repeat sessions. Set `STT_TEST_COHERE_2_KEEP_MODELS=1` to use the exact
+installed files for desktop checks. Set `STT_TEST_COHERE_2_REUSE=1` for follow-up
+transcription runs against those installations.
+
 > Use `--release`: whisper.cpp inference in a debug build is dramatically slower.
 
 Benchmark:

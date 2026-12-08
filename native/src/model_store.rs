@@ -115,8 +115,14 @@ pub fn create_install_metadata_for_artifacts(
             .map(|artifact| InstalledArtifact {
                 artifact_id: artifact.artifact_id.clone(),
                 filename: artifact.filename.clone(),
-                sha256: artifact.sha256.clone(),
-                size_bytes: artifact.size_bytes,
+                sha256: artifact.restore.as_ref().map_or_else(
+                    || artifact.sha256.clone(),
+                    |restored| restored.sha256.clone(),
+                ),
+                size_bytes: artifact
+                    .restore
+                    .as_ref()
+                    .map_or(artifact.size_bytes, |restored| restored.size_bytes),
                 voice_id: artifact.voice_id.clone(),
             })
             .collect(),
@@ -625,6 +631,7 @@ mod tests {
                     download_url: "https://example.com/model.bin".to_string(),
                     filename: "model.bin".to_string(),
                     required: true,
+                    restore: None,
                     role: ArtifactRole::TranscriptionModel,
                     voice_id: None,
                     sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

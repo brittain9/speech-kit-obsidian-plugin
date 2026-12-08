@@ -101,6 +101,26 @@ https://raw.githubusercontent.com/Tencent-Hunyuan/Hy-MT2/71928c82b61fc04e0289ad7
 
 No endorsement by Tencent, llama.cpp, or llama-cpp-2 contributors is implied.
 
+## Cohere Transcribe 2 and Transcribe 2 Nano
+
+Cohere Labs publishes the original models under the Apache License 2.0.
+Whisperian independently converted them to ONNX, quantized MatMul weights, and
+packed external weights losslessly for download. The exports omit the model's
+timestamp and alignment heads. Speech Kit downloads the pinned exports directly
+when requested and restores their weights locally. Each installed model includes
+the export's Apache license and notice.
+
+- Cohere Transcribe 2 source revision `c35c5b1691ad18ca00ffca6b172a5c9056cb6091`
+  and Whisperian export revision `cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8`.
+  [Source](https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/c35c5b1691ad18ca00ffca6b172a5c9056cb6091) ·
+  [License](https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/LICENSE) ·
+  [Notice](https://huggingface.co/whisperian/cohere-transcribe-2.0-onnx/blob/cfdd2bb45b4ca7f9aa0485b3b9866b07c7d1b9a8/NOTICE.md)
+- Cohere Transcribe 2 Nano source revision `1ea4724e9732ff393f54a14063c70fe1641fd6a6`
+  and Whisperian export revision `d3beeb71aba1920e59e2e3b83ecae8a5501c42bf`.
+  [Source](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/1ea4724e9732ff393f54a14063c70fe1641fd6a6) ·
+  [License](https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/blob/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/LICENSE) ·
+  [Notice](https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx/blob/d3beeb71aba1920e59e2e3b83ecae8a5501c42bf/NOTICE.md)
+
 ## NVIDIA Nemotron Speech English streaming model
 
 - Work: `nvidia/nemotron-speech-streaming-en-0.6b`

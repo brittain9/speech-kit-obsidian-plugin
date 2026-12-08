@@ -477,6 +477,8 @@ fn validate_manifest(manifest: &[StateEntry], name: &str) -> Result<(), Synthesi
 }
 
 fn build_session(path: &Path) -> Result<Session, SynthesisError> {
+    crate::transcription::ensure_runtime_cpu_supported(RuntimeId::OnnxRuntime)
+        .map_err(|error| SynthesisError::invalid_model(error.message))?;
     let builder = Session::builder()
         .map_err(|error| SynthesisError::invalid_model(format!("{}: {error}", path.display())))?;
     let builder = builder

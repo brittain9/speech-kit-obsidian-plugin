@@ -585,7 +585,9 @@ fn autoregressive_decode(
     })
 }
 
-fn greedy_argmax_with_logprob(logits_value: &DynValue) -> Result<(i64, f32), TranscriptionError> {
+pub(super) fn greedy_argmax_with_logprob(
+    logits_value: &DynValue,
+) -> Result<(i64, f32), TranscriptionError> {
     if let Ok((shape, data)) = logits_value.try_extract_tensor::<f32>() {
         return argmax_from_logits(shape, data);
     }

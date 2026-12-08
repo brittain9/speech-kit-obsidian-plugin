@@ -38,6 +38,7 @@ export const SIDECAR_EVENT_TRANSLATION_KEYS = {
   transcription_failure: 'sidecarError.transcription_failure',
   translation_busy: 'sidecarError.translation_busy',
   translation_worker_unavailable: 'sidecarError.translation_worker_unavailable',
+  unsupported_cpu: 'sidecarError.unsupported_cpu',
   unsupported_engine: 'sidecarError.unsupported_engine',
   unsupported_language: 'sidecarError.unsupported_language',
   utterance_dropped_during_overload_drain: 'sidecarError.utterance_dropped_during_overload_drain',

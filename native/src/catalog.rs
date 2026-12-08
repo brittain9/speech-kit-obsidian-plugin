@@ -103,9 +103,20 @@ pub struct ModelArtifact {
     pub download_url: String,
     pub filename: String,
     pub required: bool,
+    /// Size and digest of the installed file for a byte-shuffle-gzip-v1
+    /// download. The artifact's other size and digest describe the transfer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore: Option<RestoredArtifact>,
     pub role: ArtifactRole,
     #[serde(default, rename = "voiceId")]
     pub voice_id: Option<String>,
+    pub sha256: String,
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoredArtifact {
     pub sha256: String,
     #[serde(rename = "sizeBytes")]
     pub size_bytes: u64,
@@ -315,6 +326,14 @@ impl ModelCatalog {
                     artifact.artifact_id,
                     model.model_id
                 );
+                if let Some(restored) = &artifact.restore {
+                    ensure!(
+                        restored.size_bytes > 0 && is_valid_sha256(&restored.sha256),
+                        "artifact {} for model {} must declare a positive restored sizeBytes and valid restored sha256",
+                        artifact.artifact_id,
+                        model.model_id
+                    );
+                }
 
                 if artifact.required && artifact.role == primary_role {
                     has_primary_artifact = true;
@@ -954,6 +973,7 @@ mod tests {
                 download_url: "https://example.com/model.onnx".to_string(),
                 filename: "model.onnx".to_string(),
                 required: true,
+                restore: None,
                 role: ArtifactRole::SynthesisModel,
                 voice_id: None,
                 sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -965,6 +985,7 @@ mod tests {
                 download_url: "https://example.com/marius.safetensors".to_string(),
                 filename: "embeddings/marius.safetensors".to_string(),
                 required: false,
+                restore: None,
                 role: ArtifactRole::Voice,
                 voice_id: Some("marius".to_string()),
                 sha256: "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
@@ -1018,6 +1039,7 @@ mod tests {
                 download_url: "https://example.com/model.bin".to_string(),
                 filename: "model.bin".to_string(),
                 required: true,
+                restore: None,
                 role: ArtifactRole::TranscriptionModel,
                 voice_id: None,
                 sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

@@ -84,6 +84,7 @@ impl ModelFamilyAdapter for QwenAsrAdapter {
         &CAPABILITIES
     }
     fn probe_model(&self, path: &Path) -> Result<(), TranscriptionError> {
+        crate::transcription::ensure_runtime_cpu_supported(RuntimeId::LlamaCpp)?;
         validate_pair(path)?;
         let mut helper = HelperProcess::spawn(&self.helper_path()?, &|| false)?;
         helper.load(path, false, &|| false)
@@ -93,6 +94,7 @@ impl ModelFamilyAdapter for QwenAsrAdapter {
         path: &Path,
         gpu: GpuConfig,
     ) -> Result<Box<dyn LoadedModel>, TranscriptionError> {
+        crate::transcription::ensure_runtime_cpu_supported(RuntimeId::LlamaCpp)?;
         validate_pair(path)?;
         let executable = self.helper_path()?;
         if !executable.is_file() {

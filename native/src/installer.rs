@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::future::Future;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::panic::AssertUnwindSafe;
 use std::path::{Component, Path, PathBuf};
 use std::pin::Pin;
@@ -11,13 +11,14 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
+use flate2::read::MultiGzDecoder;
 use futures_util::{Stream, StreamExt};
 use reqwest::Client;
 use sha2::{Digest, Sha256};
 use tokio::runtime::Builder;
 use tokio::sync::Notify;
 
-use crate::catalog::{CatalogModel, ModelArtifact, ModelCatalog};
+use crate::catalog::{CatalogModel, ModelArtifact, ModelCatalog, RestoredArtifact};
 use crate::engine::capabilities::{ModelFamilyId, RuntimeId};
 use crate::model_store::{
     create_install_metadata_for_artifacts, resolve_model_install_dir, write_install_metadata,
@@ -71,6 +72,10 @@ impl ModelInstallManager {
             event_tx,
             model_probe,
         }
+    }
+
+    pub fn has_active_install(&self) -> bool {
+        self.active_install.is_some()
     }
 
     pub fn cancel_install(&mut self, install_id: &str) -> Option<Event> {
@@ -450,6 +455,15 @@ async fn install_model_with_downloader(
     model_probe: &ModelProbe,
 ) -> Result<(), InstallError> {
     validate_install_id(&request.install_id).map_err(|error| fail_install(0, error.to_string()))?;
+    crate::transcription::ensure_runtime_cpu_supported(request.runtime_id).map_err(|error| {
+        fail_install(
+            0,
+            error.details.map_or_else(
+                || error.message.to_string(),
+                |details| format!("{} ({details})", error.message),
+            ),
+        )
+    })?;
     let family_root = request
         .store_root
         .join(request.runtime_id.as_str())
@@ -461,25 +475,25 @@ async fn install_model_with_downloader(
         &request.model_id,
     )
     .map_err(|error| fail_install(0, error.to_string()))?;
+    cleanup_stale_staging_dirs(&family_root);
     let stage_dir = family_root.join(format!(
         ".staging-{}-{}",
         request.model_id, request.install_id
     ));
 
     cleanup_stage_dir(&stage_dir);
+    let _cleanup = StageCleanup(&stage_dir);
     fs::create_dir_all(&stage_dir)
         .map_err(|error| fail_install(0, format!("Failed to create staging directory: {error}")))?;
 
     if request.incremental {
         if !target_dir.is_dir() {
-            cleanup_stage_dir(&stage_dir);
             return Err(fail_install(
                 0,
                 "Install the base model before adding optional artifacts.".to_string(),
             ));
         }
         clone_install_tree(&target_dir, &stage_dir).map_err(|error| {
-            cleanup_stage_dir(&stage_dir);
             fail_install(
                 0,
                 format!("Failed to stage the existing model install: {error:#}"),
@@ -491,12 +505,7 @@ async fn install_model_with_downloader(
     let mut downloaded_total = 0_u64;
 
     for (artifact_index, artifact) in request.artifacts.iter().enumerate() {
-        check_for_cancel(
-            cancel_handle.as_ref(),
-            reporter,
-            &stage_dir,
-            downloaded_total,
-        )?;
+        check_for_cancel(&cancel_handle, reporter, downloaded_total)?;
 
         let artifact_path = stage_dir.join(&artifact.filename);
         let temp_path = artifact_path.with_extension("part");
@@ -525,17 +534,15 @@ async fn install_model_with_downloader(
 
         let mut stream = tokio::select! {
             _ = cancel_handle.cancelled() => {
-                return Err(cancel_install(reporter, &stage_dir, downloaded_total));
+                return Err(cancel_install(reporter, downloaded_total));
             }
             result = downloader.open(artifact) => {
                 result.map_err(|error| {
-                    cleanup_stage_dir(&stage_dir);
                     fail_install(downloaded_total, format!("{error:#}"))
                 })?
             }
         };
-        let mut output = File::create(&temp_path).map_err(|error| {
-            cleanup_stage_dir(&stage_dir);
+        let mut output = File::create_new(&temp_path).map_err(|error| {
             fail_install(
                 downloaded_total,
                 format!("Failed to create {}: {error}", temp_path.display()),
@@ -549,7 +556,6 @@ async fn install_model_with_downloader(
                 _ = cancel_handle.cancelled() => {
                     return Err(cancel_install(
                         reporter,
-                        &stage_dir,
                         downloaded_total + artifact_downloaded,
                     ));
                 }
@@ -560,13 +566,11 @@ async fn install_model_with_downloader(
                 break;
             };
             let chunk = chunk.map_err(|error| {
-                cleanup_stage_dir(&stage_dir);
                 fail_install(downloaded_total + artifact_downloaded, format!("{error:#}"))
             })?;
 
             let chunk_size = chunk.len() as u64;
             if chunk_size > artifact.size_bytes.saturating_sub(artifact_downloaded) {
-                cleanup_stage_dir(&stage_dir);
                 return Err(fail_install(
                     downloaded_total + artifact_downloaded,
                     format!(
@@ -577,7 +581,6 @@ async fn install_model_with_downloader(
             }
 
             output.write_all(&chunk).map_err(|error| {
-                cleanup_stage_dir(&stage_dir);
                 fail_install(
                     downloaded_total + artifact_downloaded,
                     format!("Failed to write {}: {error}", temp_path.display()),
@@ -598,6 +601,7 @@ async fn install_model_with_downloader(
                 })?;
         }
 
+        drop(output);
         reporter
             .send(
                 ModelInstallState::Verifying,
@@ -610,7 +614,6 @@ async fn install_model_with_downloader(
             })?;
 
         if artifact_downloaded != artifact.size_bytes {
-            cleanup_stage_dir(&stage_dir);
             return Err(fail_install(
                 downloaded_total + artifact_downloaded,
                 format!(
@@ -623,15 +626,35 @@ async fn install_model_with_downloader(
         let digest = hex_encode(&hasher.finalize());
 
         if digest != artifact.sha256 {
-            cleanup_stage_dir(&stage_dir);
             return Err(fail_install(
                 downloaded_total + artifact_downloaded,
                 format!("SHA-256 verification failed for {}.", artifact.filename),
             ));
         }
 
-        fs::rename(&temp_path, &artifact_path).map_err(|error| {
-            cleanup_stage_dir(&stage_dir);
+        let verified_path = if let Some(restored) = &artifact.restore {
+            let restored_path = artifact_path.with_extension("restoring");
+            let result =
+                restore_weights(&temp_path, &restored_path, restored, cancel_handle.as_ref());
+            check_for_cancel(
+                cancel_handle.as_ref(),
+                reporter,
+                downloaded_total + artifact_downloaded,
+            )?;
+            result
+                .and_then(|()| fs::remove_file(&temp_path).context("could not remove packed file"))
+                .map_err(|error| {
+                    fail_install(
+                        downloaded_total + artifact_downloaded,
+                        format!("Failed to restore {}: {error:#}", artifact.filename),
+                    )
+                })?;
+            restored_path
+        } else {
+            temp_path
+        };
+
+        fs::rename(&verified_path, &artifact_path).map_err(|error| {
             fail_install(
                 downloaded_total + artifact_downloaded,
                 format!(
@@ -643,12 +666,7 @@ async fn install_model_with_downloader(
         downloaded_total += artifact_downloaded;
     }
 
-    check_for_cancel(
-        cancel_handle.as_ref(),
-        reporter,
-        &stage_dir,
-        downloaded_total,
-    )?;
+    check_for_cancel(cancel_handle.as_ref(), reporter, downloaded_total)?;
 
     let runtime_artifact = request.model.primary_artifact().ok_or_else(|| {
         fail_install(
@@ -668,7 +686,6 @@ async fn install_model_with_downloader(
         .map_err(|error| fail_install(downloaded_total, error.to_string()))?;
 
     model_probe(request.runtime_id, request.family_id, &runtime_path).map_err(|error| {
-        cleanup_stage_dir(&stage_dir);
         fail_install(
             downloaded_total,
             format!(
@@ -678,12 +695,7 @@ async fn install_model_with_downloader(
         )
     })?;
 
-    check_for_cancel(
-        cancel_handle.as_ref(),
-        reporter,
-        &stage_dir,
-        downloaded_total,
-    )?;
+    check_for_cancel(cancel_handle.as_ref(), reporter, downloaded_total)?;
 
     let installed_artifacts = request
         .model
@@ -699,24 +711,13 @@ async fn install_model_with_downloader(
         &request.model_id,
         &installed_artifacts,
     )
-    .map_err(|error| {
-        cleanup_stage_dir(&stage_dir);
-        fail_install(downloaded_total, format!("{error:#}"))
-    })?;
-    write_install_metadata(&stage_dir, &metadata).map_err(|error| {
-        cleanup_stage_dir(&stage_dir);
-        fail_install(downloaded_total, format!("{error:#}"))
-    })?;
+    .map_err(|error| fail_install(downloaded_total, format!("{error:#}")))?;
+    write_install_metadata(&stage_dir, &metadata)
+        .map_err(|error| fail_install(downloaded_total, format!("{error:#}")))?;
 
-    check_for_cancel(
-        cancel_handle.as_ref(),
-        reporter,
-        &stage_dir,
-        downloaded_total,
-    )?;
+    check_for_cancel(cancel_handle.as_ref(), reporter, downloaded_total)?;
 
     fs::create_dir_all(&family_root).map_err(|error| {
-        cleanup_stage_dir(&stage_dir);
         fail_install(
             downloaded_total,
             format!(
@@ -727,21 +728,14 @@ async fn install_model_with_downloader(
     })?;
     (request.before_model_replace)(request.runtime_id, request.family_id, &target_dir).map_err(
         |error| {
-            cleanup_stage_dir(&stage_dir);
             fail_install(
                 downloaded_total,
                 format!("Failed to release the previous model before activation: {error}"),
             )
         },
     )?;
-    check_for_cancel(
-        cancel_handle.as_ref(),
-        reporter,
-        &stage_dir,
-        downloaded_total,
-    )?;
+    check_for_cancel(cancel_handle.as_ref(), reporter, downloaded_total)?;
     replace_install_dir(&stage_dir, &target_dir, &request.install_id).map_err(|error| {
-        cleanup_stage_dir(&stage_dir);
         fail_install(
             downloaded_total,
             format!("Failed to activate staged install: {error:#}"),
@@ -756,6 +750,56 @@ async fn install_model_with_downloader(
             downloaded_total,
         )
         .map_err(|error| fail_install(downloaded_total, error.to_string()))?;
+    Ok(())
+}
+
+fn restore_weights(
+    packed_path: &Path,
+    restored_path: &Path,
+    expected: &RestoredArtifact,
+    cancel_handle: &InstallCancellation,
+) -> Result<()> {
+    const BLOCK_BYTES: usize = 1024 * 1024;
+    let mut input = MultiGzDecoder::new(File::open(packed_path)?);
+    let mut output = File::create_new(restored_path)?;
+    let mut shuffled = vec![0; BLOCK_BYTES];
+    let mut restored = vec![0; BLOCK_BYTES];
+    let mut hasher = Sha256::new();
+    let mut remaining = expected.size_bytes;
+
+    while remaining > 0 {
+        anyhow::ensure!(!cancel_handle.is_cancelled(), "model install cancelled");
+        let count = remaining.min(BLOCK_BYTES as u64) as usize;
+        input
+            .read_exact(&mut shuffled[..count])
+            .context("could not read expected restored bytes from gzip")?;
+        let words = count / 4;
+        let aligned = words * 4;
+        // The export stores each byte position of the 4-byte words in its own
+        // plane, followed by any trailing bytes that don't form a full word.
+        for (index, word) in restored[..aligned].chunks_exact_mut(4).enumerate() {
+            word.copy_from_slice(&[
+                shuffled[index],
+                shuffled[words + index],
+                shuffled[2 * words + index],
+                shuffled[3 * words + index],
+            ]);
+        }
+        restored[aligned..count].copy_from_slice(&shuffled[aligned..count]);
+        output.write_all(&restored[..count])?;
+        hasher.update(&restored[..count]);
+        remaining -= count as u64;
+    }
+
+    // Check the gzip trailer (CRC and size) as well as the output bound.
+    anyhow::ensure!(
+        input.read(&mut [0])? == 0,
+        "restored data exceeds catalog size"
+    );
+    anyhow::ensure!(
+        hex_encode(&hasher.finalize()) == expected.sha256,
+        "restored SHA-256 does not match the catalog"
+    );
     Ok(())
 }
 
@@ -846,12 +890,7 @@ fn build_artifact_details(artifact_index: usize, artifact_count: usize) -> Optio
     Some(format!("File {} of {}", artifact_index + 1, artifact_count))
 }
 
-fn cancel_install(
-    reporter: &InstallReporter,
-    stage_dir: &Path,
-    downloaded_total: u64,
-) -> InstallError {
-    cleanup_stage_dir(stage_dir);
+fn cancel_install(reporter: &InstallReporter, downloaded_total: u64) -> InstallError {
     let _ = reporter.send(
         ModelInstallState::Cancelled,
         Some("Model install cancelled.".to_string()),
@@ -871,19 +910,69 @@ fn fail_install(downloaded_bytes: u64, message: String) -> InstallError {
 fn check_for_cancel(
     cancel_handle: &InstallCancellation,
     reporter: &InstallReporter,
-    stage_dir: &Path,
     downloaded_total: u64,
 ) -> Result<(), InstallError> {
     if cancel_handle.is_cancelled() {
-        return Err(cancel_install(reporter, stage_dir, downloaded_total));
+        return Err(cancel_install(reporter, downloaded_total));
     }
 
     Ok(())
 }
 
+// Drop after open artifact files have closed, including on Windows.
+struct StageCleanup<'a>(&'a Path);
+
+impl Drop for StageCleanup<'_> {
+    fn drop(&mut self) {
+        cleanup_stage_dir(self.0);
+    }
+}
+
 fn cleanup_stage_dir(stage_dir: &Path) {
     if stage_dir.exists() {
         let _ = fs::remove_dir_all(stage_dir);
+    }
+}
+
+/// Remove orphaned `.staging-*` directories left behind in `family_root` by an
+/// interrupted or crashed sidecar process. Callers must ensure no install for
+/// this family is currently running.
+fn cleanup_stale_staging_dirs(family_root: &Path) {
+    let Ok(entries) = fs::read_dir(family_root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_staging = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with(".staging-"));
+        if is_staging && path.is_dir() {
+            let _ = fs::remove_dir_all(path);
+        }
+    }
+}
+
+/// Remove orphaned `.staging-*` directories across `{store_root}/{runtime}/{family}`.
+/// Callers must ensure no model install is currently active.
+pub fn cleanup_stale_staging_dirs_in_store(store_root: &Path) {
+    let Ok(runtimes) = fs::read_dir(store_root) else {
+        return;
+    };
+    for runtime in runtimes.flatten() {
+        let runtime_path = runtime.path();
+        if !runtime_path.is_dir() {
+            continue;
+        }
+        let Ok(families) = fs::read_dir(&runtime_path) else {
+            continue;
+        };
+        for family in families.flatten() {
+            let family_path = family.path();
+            if family_path.is_dir() {
+                cleanup_stale_staging_dirs(&family_path);
+            }
+        }
     }
 }
 
@@ -968,6 +1057,260 @@ mod tests {
 
     fn test_probe_arc() -> Arc<ModelProbe> {
         Arc::new(test_probe)
+    }
+
+    // gzip over the byte-shuffled form "a1b2c3d4?!" of these restored bytes.
+    const RESTORED_WEIGHTS: &[u8] = b"abcd1234?!";
+    const PACKED_WEIGHTS: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 255, 75, 52, 76, 50, 74, 54, 78, 49, 177, 87, 4, 0, 204, 104,
+        167, 162, 10, 0, 0, 0,
+    ];
+
+    #[test]
+    fn public_install_manager_activates_and_records_restored_weights() {
+        let (url, server) = serve_artifact(PACKED_WEIGHTS);
+        let request = packed_request(&url, PACKED_WEIGHTS, RESTORED_WEIGHTS);
+        let store = request.store_root.clone();
+        let mut manager = ModelInstallManager::new(Arc::new(|_, _, path| {
+            if fs::read(path).as_deref().ok() != Some(RESTORED_WEIGHTS) {
+                return Err(TranscriptionError::invalid_model_with_details(
+                    "expected restored weights before probe".to_string(),
+                ));
+            }
+            Ok(())
+        }));
+
+        manager.start_install(request);
+        let terminal = wait_for_terminal(&mut manager);
+        assert!(
+            matches!(
+                terminal,
+                Event::ModelInstallUpdate {
+                    state: ModelInstallState::Completed,
+                    ..
+                }
+            ),
+            "{terminal:?}"
+        );
+        server.join().unwrap();
+
+        let family = store.join("whisper_cpp/whisper");
+        let installed = family.join("small");
+        assert_eq!(
+            fs::read(installed.join("model.bin")).unwrap(),
+            RESTORED_WEIGHTS
+        );
+        let metadata = read_install_metadata(&installed).unwrap();
+        assert_eq!(
+            metadata.artifacts[0].size_bytes,
+            RESTORED_WEIGHTS.len() as u64
+        );
+        assert_eq!(metadata.artifacts[0].sha256, sha256_hex(RESTORED_WEIGHTS));
+        assert_eq!(fs::read_dir(&installed).unwrap().count(), 2);
+        assert_eq!(fs::read_dir(&family).unwrap().count(), 1);
+        fs::remove_dir_all(&store).unwrap();
+    }
+
+    #[test]
+    fn public_install_manager_rejects_corrupt_and_truncated_packed_reinstalls() {
+        let (url, server) = serve_artifact(PACKED_WEIGHTS);
+        let request = packed_request(&url, PACKED_WEIGHTS, RESTORED_WEIGHTS);
+        let store = request.store_root.clone();
+        let mut manager = ModelInstallManager::new(test_probe_arc());
+        manager.start_install(request.clone());
+        assert!(matches!(
+            wait_for_terminal(&mut manager),
+            Event::ModelInstallUpdate {
+                state: ModelInstallState::Completed,
+                ..
+            }
+        ));
+        server.join().unwrap();
+        let installed = store.join("whisper_cpp/whisper/small");
+        let metadata = fs::read(installed.join("install.json")).unwrap();
+
+        let truncated = &PACKED_WEIGHTS[..PACKED_WEIGHTS.len() - 1];
+        let mut corrupt = PACKED_WEIGHTS.to_vec();
+        corrupt[12] ^= 1;
+        for (actual, expected, restored, reason) in [
+            (
+                truncated,
+                PACKED_WEIGHTS,
+                RESTORED_WEIGHTS,
+                "Downloaded size",
+            ),
+            (
+                corrupt.as_slice(),
+                PACKED_WEIGHTS,
+                RESTORED_WEIGHTS,
+                "SHA-256 verification failed",
+            ),
+            (truncated, truncated, RESTORED_WEIGHTS, "Failed to restore"),
+            (
+                PACKED_WEIGHTS,
+                PACKED_WEIGHTS,
+                b"unverified".as_slice(),
+                "restored SHA-256",
+            ),
+            (
+                PACKED_WEIGHTS,
+                PACKED_WEIGHTS,
+                b"ab".as_slice(),
+                "restored data exceeds",
+            ),
+        ] {
+            let (url, server) = serve_artifact(actual);
+            let mut reinstall = request.clone();
+            reinstall.artifacts[0] = packed_artifact(&url, expected, restored);
+            reinstall.model.artifacts.clone_from(&reinstall.artifacts);
+            manager.start_install(reinstall);
+            let terminal = wait_for_terminal(&mut manager);
+            assert!(
+                matches!(
+                    terminal,
+                    Event::ModelInstallUpdate { state: ModelInstallState::Failed, ref message, .. }
+                        if message.as_deref().is_some_and(|message| message.contains(reason))
+                ),
+                "{terminal:?}"
+            );
+            server.join().unwrap();
+            assert_eq!(
+                fs::read(installed.join("model.bin")).unwrap(),
+                RESTORED_WEIGHTS
+            );
+            assert_eq!(fs::read(installed.join("install.json")).unwrap(), metadata);
+            assert_eq!(
+                fs::read_dir(installed.parent().unwrap()).unwrap().count(),
+                1
+            );
+        }
+        fs::remove_dir_all(&store).unwrap();
+    }
+
+    #[test]
+    fn public_install_manager_cancels_packed_reinstall_before_activation() {
+        let (url, server) = serve_artifact(PACKED_WEIGHTS);
+        let mut request = packed_request(&url, PACKED_WEIGHTS, RESTORED_WEIGHTS);
+        let store = request.store_root.clone();
+        let mut manager = ModelInstallManager::new(test_probe_arc());
+        manager.start_install(request.clone());
+        assert!(matches!(
+            wait_for_terminal(&mut manager),
+            Event::ModelInstallUpdate {
+                state: ModelInstallState::Completed,
+                ..
+            }
+        ));
+        server.join().unwrap();
+        let installed = store.join("whisper_cpp/whisper/small");
+        let metadata = fs::read(installed.join("install.json")).unwrap();
+        let (url, server) = serve_artifact(PACKED_WEIGHTS);
+        request.artifacts[0].download_url = url;
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let release_rx = std::sync::Mutex::new(release_rx);
+        request.before_model_replace = Arc::new(move |_, _, _| {
+            entered_tx.send(()).unwrap();
+            release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap();
+            Ok(())
+        });
+        let install_id = request.install_id.clone();
+        manager.start_install(request);
+        entered_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(manager.cancel_install(&install_id).is_none());
+        release_tx.send(()).unwrap();
+
+        let terminal = wait_for_terminal(&mut manager);
+        assert!(
+            matches!(
+                terminal,
+                Event::ModelInstallUpdate {
+                    state: ModelInstallState::Cancelled,
+                    ..
+                }
+            ),
+            "{terminal:?}"
+        );
+        server.join().unwrap();
+        assert_eq!(
+            fs::read(installed.join("model.bin")).unwrap(),
+            RESTORED_WEIGHTS
+        );
+        assert_eq!(fs::read(installed.join("install.json")).unwrap(), metadata);
+        assert_eq!(
+            fs::read_dir(installed.parent().unwrap()).unwrap().count(),
+            1
+        );
+        fs::remove_dir_all(&store).unwrap();
+    }
+
+    fn packed_request(url: &str, packed: &[u8], restored: &[u8]) -> InstallRequest {
+        sample_request_with_artifacts("small", vec![packed_artifact(url, packed, restored)])
+    }
+
+    fn packed_artifact(url: &str, packed: &[u8], restored: &[u8]) -> ModelArtifact {
+        serde_json::from_value(serde_json::json!({
+            "artifactId": "weights",
+            "downloadUrl": url,
+            "filename": "model.bin",
+            "required": true,
+            "role": "transcription_model",
+            "sha256": sha256_hex(packed),
+            "sizeBytes": packed.len(),
+            "restore": {"sha256": sha256_hex(restored), "sizeBytes": restored.len()}
+        }))
+        .unwrap()
+    }
+
+    fn serve_artifact(bytes: &[u8]) -> (String, thread::JoinHandle<()>) {
+        use std::io::{BufRead, BufReader, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/artifact", listener.local_addr().unwrap());
+        let bytes = bytes.to_vec();
+        let thread = thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(&connection);
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            write!(
+                connection,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                bytes.len()
+            )
+            .unwrap();
+            connection.write_all(&bytes).unwrap();
+        });
+        (url, thread)
+    }
+
+    fn wait_for_terminal(manager: &mut ModelInstallManager) -> Event {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(
+                event @ Event::ModelInstallUpdate {
+                    state:
+                        ModelInstallState::Completed
+                        | ModelInstallState::Failed
+                        | ModelInstallState::Cancelled,
+                    ..
+                },
+            ) = manager.poll_event()
+            {
+                return event;
+            }
+            assert!(Instant::now() < deadline, "no terminal install update");
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
@@ -1921,6 +2264,7 @@ mod tests {
             download_url: download_url.to_string(),
             filename: filename.to_string(),
             required: true,
+            restore: None,
             role,
             voice_id: None,
             sha256: sha256_hex(bytes),
@@ -1932,5 +2276,30 @@ mod tests {
         let mut hasher = Sha256::new();
         hasher.update(bytes);
         super::hex_encode(&hasher.finalize())
+    }
+
+    #[test]
+    fn cleanup_stale_staging_dirs_removes_only_orphaned_staging_folders() {
+        let root =
+            std::env::temp_dir().join(format!("speech-kit-stale-staging-{}", uuid::Uuid::new_v4()));
+        let family_dir = root.join("onnx_runtime").join("moonshine");
+        let stale_dir = family_dir.join(".staging-moonshine_tiny_streaming_en-dead-pid");
+        let installed_dir = family_dir.join("moonshine_tiny_streaming_en");
+        fs::create_dir_all(&stale_dir).unwrap();
+        fs::write(stale_dir.join("partial.bin"), b"partial").unwrap();
+        fs::create_dir_all(&installed_dir).unwrap();
+        fs::write(installed_dir.join("model.ort"), b"ok").unwrap();
+
+        super::cleanup_stale_staging_dirs_in_store(&root);
+
+        assert!(
+            !stale_dir.exists(),
+            "orphaned staging folder should be removed"
+        );
+        assert!(
+            installed_dir.join("model.ort").is_file(),
+            "installed model files must remain untouched"
+        );
+        let _ = fs::remove_dir_all(root);
     }
 }
